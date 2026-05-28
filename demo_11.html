@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TASK LIST | MEDISIS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+        
+        :root { 
+            --medical-teal: #14b8a6; 
+            --medical-teal-dark: #0f766e;
+            --medical-gradient: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%); 
+            --medical-amber: #f59e0b;
+            --medical-rose: #f43f5e;
+            --bg-color: #f0fdfa;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; 
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 90% 10%, rgba(167, 243, 208, 0.4) 0%, transparent 50%),
+                radial-gradient(circle at 10% 80%, rgba(153, 246, 228, 0.3) 0%, transparent 60%);
+            background-attachment: fixed;
+            background-size: cover;
+            color: #1e293b; 
+            padding-bottom: 140px; 
+            overflow-x: hidden; 
+            min-height: 100vh;
+            margin: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* カスタムスクロールバー（物品リスト用） */
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+        /* 通知バナー群 */
+        #notification-wrapper {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+            display: flex; flex-direction: column; pointer-events: none; 
+        }
+
+        #emergency-banner {
+            background: #ef4444; color: white; padding: 24px 20px;
+            font-weight: 900; text-align: left; box-shadow: 0 10px 40px rgba(239, 68, 68, 0.5);
+            display: none; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px;
+            margin-bottom: 8px; pointer-events: auto; 
+        }
+        #emergency-banner.active { 
+            display: block; 
+            animation: slideDownEmg 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), emergency-blink 0.8s infinite alternate; 
+        }
+        @keyframes emergency-blink { from { background: #ef4444; } to { background: #b91c1c; } }
+        @keyframes slideDownEmg { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+
+        #banner-container {
+            display: flex; flex-direction: column; gap: 8px;
+            padding: 0 12px; pointer-events: none; 
+        }
+        
+        .alert-banner {
+            padding: 16px 20px; color: white; cursor: pointer; 
+            pointer-events: auto !important; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            border-radius: 20px; animation: slideDown 0.3s ease-out;
+            display: flex; align-items: center; justify-content: center; gap: 16px;
+        }
+        @keyframes slideDown { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .banner-red { background: #ef4444; animation: pulse-red 1s infinite; }
+        .banner-teal { background: var(--medical-teal); animation: pulse-teal 1.5s infinite; }
+        .banner-yellow { background: #f59e0b; animation: pulse-yellow 1.5s infinite; }
+
+        @keyframes pulse-red { 50% { background: #b91c1c; } }
+        @keyframes pulse-teal { 50% { background: #0f766e; } }
+        @keyframes pulse-yellow { 50% { background: #d97706; } }
+
+        /* カードスタイル */
+        .medical-card { 
+            background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); 
+            border-radius: 28px; border: 1px solid rgba(20, 184, 166, 0.2); 
+            box-shadow: 0 10px 30px rgba(15, 118, 110, 0.05);
+            margin-bottom: 20px; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative; overflow: visible; 
+        }
+        .medical-card.completing { transform: translateX(100%) scale(0.9); opacity: 0; }
+        .triage-normal { border-left: 8px solid var(--medical-teal); }
+        .triage-warning { 
+            border-left: 8px solid var(--medical-amber); 
+            background: linear-gradient(90deg, rgba(255, 251, 235, 0.7) 0%, rgba(255, 255, 255, 0.9) 100%);
+        }
+        
+        .btn-done { 
+            background: var(--medical-gradient); color: white; font-weight: 900; 
+            border-radius: 20px; box-shadow: 0 8px 20px rgba(20, 184, 166, 0.3); 
+            pointer-events: auto; letter-spacing: 1px;
+        }
+
+        .vital-input:focus { border-color: var(--medical-teal); box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.15); outline: none; }
+
+        .emergency-trigger-btn {
+            position: absolute; top: -10px; right: -10px; width: 48px; height: 48px;
+            background: #ef4444; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4); border: 3px solid white; z-index: 30; cursor: pointer;
+            animation: pulse-red-btn 1.8s infinite; pointer-events: auto;
+        }
+        @keyframes pulse-red-btn {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .lamp-support { position: absolute; top: -8px; left: -8px; width: 40px; height: 40px; background: var(--medical-amber); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(245, 158, 11, 0.4); border: 3px solid white; z-index: 30; animation: pulse-yellow-small 2s infinite; }
+        @keyframes pulse-yellow-small { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        /* ナビゲーション */
+        .glass-nav { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(15px); border-top: 1px solid rgba(20, 184, 166, 0.1); border-radius: 30px 30px 0 0; box-shadow: 0 -5px 20px rgba(15,118,110,0.05); z-index: 100; }
+        .nav-item.active { color: var(--medical-teal-dark); transform: translateY(-2px); }
+
+        .view-section { display: none; padding: 0 20px; }
+        .view-section.active { display: block; animation: slideIn 0.4s ease; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        .chat-bubble { max-width: 85%; padding: 16px 20px; border-radius: 24px; font-size: 0.95rem; margin-bottom: 12px; font-weight: 700; line-height: 1.5; }
+        .chat-user { background: var(--medical-gradient); color: white; border-bottom-right-radius: 6px; margin-left: auto; box-shadow: 0 4px 10px rgba(20,184,166,0.2); }
+        .chat-ai { background: rgba(255, 255, 255, 0.95); color: #334155; border-bottom-left-radius: 6px; border: 1px solid rgba(20,184,166,0.1); box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+
+        /* モーダル共通 */
+        .modal-overlay { 
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(5px); 
+            z-index: 200; display: none; align-items: center; justify-content: center; 
+        }
+        .modal-overlay.active { display: flex; animation: fadeIn 0.2s ease-out; }
+        .modal-content { 
+            background: white; width: 90%; max-width: 400px; border-radius: 28px; padding: 30px 24px; 
+            transform: scale(0.95); opacity: 0; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); 
+            box-shadow: 0 20px 40px -10px rgba(0,0,0,0.2);
+        }
+        .modal-overlay.active .modal-content { transform: scale(1); opacity: 1; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .level-btn { flex: 1; padding: 12px 4px; border-radius: 16px; border: 2px solid transparent; font-weight: 900; font-size: 12px; transition: all 0.2s; text-align: center; color: #64748b; background: #f8fafc; }
+        .level-btn.selected { transform: scale(1.05); box-shadow: 0 6px 15px rgba(0,0,0,0.08); }
+        .level-blue.selected { background: #f0fdfa; border-color: #14b8a6; color: #0f766e; }
+        .level-yellow.selected { background: #fef3c7; border-color: #f59e0b; color: #d97706; }
+        .level-red.selected { background: #fee2e2; border-color: #f43f5e; color: #e11d48; }
+        
+        /* ログイン */
+        #login-overlay { position: fixed; inset: 0; background: #f0fdfa; z-index: 10000; display: flex; align-items: center; justify-content: center; }
+        .login-card { background: white; padding: 40px 30px; border-radius: 30px; width: 90%; max-width: 350px; text-align: center; box-shadow: 0 15px 35px rgba(15,118,110,0.08); border: 1px solid rgba(20,184,166,0.1); }
+        
+        .medisis-logo-svg { width: 45px; height: 45px; margin-bottom: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(15,118,110,0.2); display: inline-block; }
+    </style>
+</head>
+<body>
+
+    <div id="notification-wrapper">
+        <!-- 緊急受信バナー -->
+        <div id="emergency-banner" onclick="stopAlertSound()">
+            <div class="flex items-start justify-center gap-4 max-w-lg mx-auto">
+                <i class="fa-solid fa-triangle-exclamation text-4xl animate-bounce mt-1"></i>
+                <div class="text-left flex-1">
+                    <div class="text-xs uppercase tracking-widest font-black opacity-90 mb-2 flex items-center gap-2">
+                        CODE BLUE <span id="emg-count" class="bg-white text-rose-600 px-2 py-0.5 rounded-full text-[10px] font-black shadow-sm"></span>
+                    </div>
+                    <div class="text-base tracking-tight font-bold space-y-2" id="emergency-message"></div>
+                    <p class="text-[9px] mt-3 opacity-70 font-medium border-t border-rose-400/50 pt-2">※タップで振動を停止（バナーは管理者が解除するまで残ります）</p>
+                </div>
+            </div>
+        </div>
+        <div id="banner-container"></div>
+    </div>
+
+    <!-- ログイン画面 -->
+    <div id="login-overlay">
+        <div class="login-card">
+            <svg viewBox="0 0 120 120" class="medisis-logo-svg mx-auto">
+                <defs>
+                    <linearGradient id="mintGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#2dd4bf" />
+                        <stop offset="100%" stop-color="#0f766e" />
+                    </linearGradient>
+                </defs>
+                <rect x="10" y="10" width="100" height="100" rx="28" fill="url(#mintGrad)" />
+                <path d="M 32 75 L 32 45 L 60 65 L 88 45 L 88 75" stroke="#ffffff" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+                <circle cx="60" cy="30" r="6" fill="#ffffff" />
+                <circle cx="32" cy="45" r="6" fill="#ffffff" />
+                <circle cx="88" cy="45" r="6" fill="#ffffff" />
+            </svg>
+            <h2 class="text-xl font-black text-teal-800 mb-1 tracking-wider">MEDISIS</h2>
+            <p class="text-[10px] font-bold text-teal-600 mb-6 uppercase">Task Manager</p>
+            
+            <select id="login-email" class="w-full p-4 mb-5 bg-slate-50 border border-teal-100 rounded-xl font-bold text-sm text-slate-700 outline-none focus:border-teal-400">
+                <option>システムに接続中...</option>
+            </select>
+            <button onclick="doLogin()" class="w-full py-4 bg-gradient-to-r from-teal-500 to-teal-600 text-white rounded-xl font-black shadow-lg shadow-teal-500/30 active:scale-95 transition-transform">ログイン</button>
+        </div>
+    </div>
+
+    <div id="main-app" style="display:none;">
+        <!-- ヘッダー -->
+        <header class="px-6 py-4 flex items-center justify-between relative z-40 bg-white/90 backdrop-blur-md shadow-sm border-b border-teal-100">
+            <div class="flex items-center gap-3">
+                <svg viewBox="0 0 120 120" class="w-10 h-10 rounded-xl shadow-md">
+                    <rect x="10" y="10" width="100" height="100" rx="28" fill="#14b8a6" />
+                    <path d="M 32 75 L 32 45 L 60 65 L 88 45 L 88 75" stroke="#ffffff" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+                    <circle cx="60" cy="30" r="6" fill="#ffffff" />
+                    <circle cx="32" cy="45" r="6" fill="#ffffff" />
+                    <circle cx="88" cy="45" r="6" fill="#ffffff" />
+                </svg>
+                <div>
+                    <h1 class="font-black text-teal-800 text-lg tracking-wide">TASK LIST</h1>
+                    <p class="text-[10px] text-teal-600 font-bold" id="header-date">--/--</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="manualRefresh()" id="btn-refresh" class="bg-white w-10 h-10 rounded-full shadow-sm border border-teal-100 flex items-center justify-center text-teal-500 active:bg-teal-50 transition">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+                <button onclick="copyKarteLog()" class="bg-teal-50 w-10 h-10 rounded-full shadow-sm border border-teal-100 flex items-center justify-center text-teal-700 active:bg-teal-100 transition">
+                    <i class="fa-regular fa-clipboard"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- タブ1: タスク一覧 -->
+        <section id="view-tasks" class="view-section active mt-6">
+            <div class="mb-6 px-1 flex justify-between items-end">
+                <div>
+                    <h2 class="text-2xl font-black text-slate-800 mb-1 tracking-tight">
+                        <span id="greeting-name">Loading...</span>さん、お疲れ様です👋
+                    </h2>
+                    <p class="text-xs text-slate-500 font-bold">現在の指示 <span class="text-teal-600 font-black text-sm mx-1" id="task-count-display">0</span> 件</p>
+                </div>
+            </div>
+            
+            <div id="task-list-container" class="space-y-5">
+                <div class="py-20 text-center text-teal-500"><i class="fa-solid fa-circle-notch fa-spin text-3xl"></i><p class="text-xs mt-3 font-bold">データベースと同期中...</p></div>
+            </div>
+        </section>
+
+        <!-- タブ2: AI Chat -->
+        <section id="view-chat" class="view-section mt-6">
+            <div class="bg-teal-800 text-white p-5 rounded-2xl shadow-lg mb-6 flex items-center gap-4 relative overflow-hidden">
+                <div class="absolute -right-4 -top-4 text-teal-700/50 text-6xl"><i class="fa-solid fa-robot"></i></div>
+                <div class="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center relative z-10"><i class="fa-solid fa-wand-magic-sparkles text-xl"></i></div>
+                <div class="relative z-10">
+                    <h2 class="font-black text-lg tracking-wider">MEDISIS AI</h2>
+                    <p class="text-[10px] text-teal-200 font-bold">マニュアルや規定をサポート</p>
+                </div>
+            </div>
+            <div id="chat-history" class="flex flex-col mb-48 min-h-[300px]">
+                <div class="chat-bubble chat-ai">お疲れ様です！本日のシフトや患者様の注意事項、マニュアルの不明点など、何でも聞いてください。</div>
+            </div>
+            
+            <div class="fixed bottom-20 left-0 right-0 z-50 bg-gradient-to-t from-[#f0fdfa] via-[#f0fdfa] to-transparent pt-10 pb-6 px-6">
+                <div class="flex gap-2 mb-3 overflow-x-auto custom-scrollbar pb-2">
+                    <button onclick="sendQuickMessage('今日の面会時間は何時からですか？')" class="shrink-0 bg-white text-teal-700 border border-teal-200 px-4 py-2 rounded-full text-xs font-bold active:bg-teal-50 shadow-sm">面会時間は？</button>
+                    <button onclick="sendQuickMessage('コードブルーの対応手順を教えて')" class="shrink-0 bg-white text-rose-600 border border-rose-200 px-4 py-2 rounded-full text-xs font-bold active:bg-rose-50 shadow-sm">コードブルー手順</button>
+                </div>
+                <div class="flex gap-3">
+                    <textarea id="chat-input" rows="1" placeholder="質問を入力..." class="flex-1 bg-white border border-teal-200 rounded-3xl p-4 text-sm font-bold shadow-md outline-none focus:border-teal-500"></textarea>
+                    <button onclick="sendChat()" class="w-14 h-14 bg-teal-500 text-white rounded-full shadow-lg shadow-teal-500/40 flex items-center justify-center active:scale-95 transition"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- タブ3: 操作マニュアル -->
+        <section id="view-manual" class="view-section mt-6">
+            <div class="flex items-center gap-3 mb-6 pl-2">
+                <div class="w-10 h-10 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-book-open"></i>
+                </div>
+                <h2 class="text-2xl font-black text-slate-800 tracking-tight">Manual</h2>
+            </div>
+            <div class="space-y-4 mb-32">
+                <!-- マニュアル内容 -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 relative overflow-hidden">
+                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-teal-400"></div>
+                    <h3 class="text-lg font-black text-teal-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-teal-500"></i>タスクの確認・完了</h3>
+                    <p class="text-sm font-bold text-slate-600 mb-3">割り当てられたタスクを確認し、完了記録を残します。</p>
+                    <ul class="text-[13px] text-slate-500 font-medium space-y-2 list-disc pl-4">
+                        <li>終わったら<strong class="text-teal-600">「COMPLETE」</strong>を押します。</li>
+                        <li><strong class="text-teal-600">使用した物品がある場合</strong>は、確認画面（モーダル）で選んで計上することができます。</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- タブ4: Settings -->
+        <section id="view-settings" class="view-section mt-6">
+            <h2 class="text-2xl font-black text-slate-800 mb-6 pl-2">Account</h2>
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
+                <label class="text-[10px] font-black text-teal-600 mb-2 block uppercase tracking-widest"><i class="fa-solid fa-id-badge mr-1"></i> Current User</label>
+                <div class="bg-slate-50 border border-slate-100 rounded-2xl p-5 mb-8">
+                    <div class="text-lg font-black text-slate-800" id="setting-staff-name-display">---</div>
+                    <div class="text-xs font-bold text-slate-400 mt-1" id="setting-staff-email-display">---</div>
+                </div>
+                <button onclick="logout()" class="w-full py-3.5 rounded-xl bg-rose-50 text-rose-600 font-black text-sm active:bg-rose-100 transition"><i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>ログアウト</button>
+            </div>
+        </section>
+
+        <!-- 応援要請モーダル -->
+        <div id="delegate-modal" class="modal-overlay" onclick="closeDelegateModal()">
+            <div class="modal-content" onclick="event.stopPropagation()">
+                <div class="text-center mb-6">
+                    <div class="w-12 h-12 bg-amber-100 text-amber-500 rounded-full flex items-center justify-center mx-auto mb-3 text-xl"><i class="fa-solid fa-bell"></i></div>
+                    <h3 class="text-xl font-black text-slate-800">応援要請 (HELP)</h3>
+                    <p class="text-xs text-slate-500 font-bold mt-1">緊急度を選択してください</p>
+                </div>
+                <input type="hidden" id="delegate-task-id"><input type="hidden" id="delegate-level" value="BLUE">
+                <div class="flex gap-2 mb-6">
+                    <button onclick="selectLevel('BLUE')" id="btn-level-blue" class="level-btn level-blue selected">Blue<br><span class="text-[10px] opacity-80">通常</span></button>
+                    <button onclick="selectLevel('YELLOW')" id="btn-level-yellow" class="level-btn level-yellow">Yellow<br><span class="text-[10px] opacity-80">早め</span></button>
+                    <button onclick="selectLevel('RED')" id="btn-level-red" class="level-btn level-red">Red<br><span class="text-[10px] opacity-80">緊急</span></button>
+                </div>
+                <textarea id="delegate-reason" placeholder="応援が必要な理由を入力..." class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm font-bold outline-none focus:border-teal-400 transition min-h-[100px] mb-6"></textarea>
+                <div class="flex gap-3">
+                    <button onclick="closeDelegateModal()" class="flex-1 py-3.5 rounded-xl bg-slate-100 text-slate-500 font-bold text-sm hover:bg-slate-200 transition">キャンセル</button>
+                    <button onclick="submitDelegation()" class="flex-[2] py-3.5 rounded-xl bg-teal-700 text-white font-black text-sm shadow-lg shadow-teal-700/30 active:scale-95 transition">要請を送信する</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 🌟 NEW: タスク完了 ＆ 物品計上モーダル -->
+        <div id="complete-modal" class="modal-overlay" onclick="closeCompleteModal()">
+            <div class="modal-content" onclick="event.stopPropagation()">
+                <div class="text-center mb-5">
+                    <div class="w-12 h-12 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center mx-auto mb-3 text-xl">
+                        <i class="fa-solid fa-box-open"></i>
+                    </div>
+                    <h3 class="text-xl font-black text-slate-800">タスクの完了</h3>
+                    <p class="text-[11px] text-slate-500 font-bold mt-1">※使用した物品があれば、ここから計上できます</p>
+                </div>
+                
+                <input type="hidden" id="complete-task-id">
+                <input type="hidden" id="complete-has-opt">
+                <input type="hidden" id="complete-is-vital">
+
+                <!-- 物品追加プルダウン -->
+                <div class="relative mb-3">
+                    <select id="item-select" onchange="addItemToTask()" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-sm font-bold text-slate-700 outline-none focus:border-teal-400 appearance-none cursor-pointer">
+                        <option value="" disabled selected>＋ 使用した物品を選ぶ...</option>
+                        <!-- スクリプトで動的に追加されます -->
+                    </select>
+                    <i class="fa-solid fa-chevron-down absolute right-4 top-4 text-slate-400 pointer-events-none"></i>
+                </div>
+
+                <!-- 計上リスト -->
+                <div id="used-items-list" class="space-y-2 max-h-[160px] overflow-y-auto custom-scrollbar mb-6">
+                    <!-- 追加された物品がここに入る -->
+                </div>
+
+                <div class="flex gap-3">
+                    <button onclick="closeCompleteModal()" class="flex-1 py-3.5 rounded-xl bg-slate-100 text-slate-500 font-bold text-sm active:bg-slate-200 transition">キャンセル</button>
+                    <button onclick="submitTaskAndItems()" class="flex-[2.5] py-3.5 rounded-xl bg-gradient-to-r from-teal-500 to-teal-600 text-white font-black text-sm shadow-lg shadow-teal-500/30 active:scale-95 transition">
+                        完了して記録
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ボトムナビゲーション -->
+        <nav class="glass-nav fixed bottom-0 left-0 right-0 flex justify-around items-center pt-3 pb-8 px-2 z-40">
+            <button onclick="switchTab('tasks')" class="nav-item active flex flex-col items-center gap-1.5" id="nav-tasks">
+                <i class="fa-solid fa-clipboard-list text-xl"></i><span class="text-[10px] font-black">Tasks</span>
+            </button>
+            <button onclick="switchTab('chat')" class="nav-item flex flex-col items-center gap-1.5" id="nav-chat">
+                <i class="fa-solid fa-comment-medical text-xl"></i><span class="text-[10px] font-black">AI Chat</span>
+            </button>
+            <button onclick="switchTab('manual')" class="nav-item flex flex-col items-center gap-1.5" id="nav-manual">
+                <i class="fa-solid fa-book-open text-xl"></i><span class="text-[10px] font-black">Manual</span>
+            </button>
+            <button onclick="switchTab('settings')" class="nav-item flex flex-col items-center gap-1.5" id="nav-settings">
+                <i class="fa-solid fa-user-nurse text-xl"></i><span class="text-[10px] font-black">Account</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        let CONFIG = { email: '', name: '' };
+        let audioCtx = null;
+        let myTasks = []; 
+
+        // 🌟 在庫マスタ
+        const inventoryItems = [
+            { id: 'INV-1010', name: 'シリンジ（5ml）', unit: '本' },
+            { id: 'INV-1002', name: '滅菌ガーゼ（M）', unit: '枚' },
+            { id: 'INV-1005', name: '消毒用エタノール', unit: 'ml' },
+            { id: 'INV-1011', name: '輸液セット', unit: 'セット' },
+            { id: 'INV-1014', name: '静脈留置針（22G）', unit: '本' },
+            { id: 'INV-1018', name: 'アイソレーションガウン', unit: '枚' }
+        ];
+
+        let usedItems = []; // 報告用に追加した物品を一時保存する配列
+
+        window.onload = function() {
+            const d = new Date(); 
+            document.getElementById('header-date').innerText = (d.getMonth()+1) + '/' + d.getDate();
+            
+            // モーダル用のセレクトボックスを初期化
+            const sel = document.getElementById('item-select');
+            inventoryItems.forEach(i => {
+                const opt = document.createElement('option');
+                opt.value = i.id;
+                opt.innerText = i.name;
+                sel.appendChild(opt);
+            });
+
+            const savedEmail = localStorage.getItem('staffEmail');
+            if (savedEmail) {
+                CONFIG.email = savedEmail;
+                CONFIG.name = localStorage.getItem('staffName') || '';
+                document.getElementById('login-overlay').style.display = 'none';
+                document.getElementById('main-app').style.display = 'block';
+                updateUIDisplay();
+                startApp();
+            } else {
+                fetchStaffList();
+            }
+        };
+
+        function fetchStaffList() {
+            if(typeof google === 'undefined' || !google.script) {
+                setTimeout(() => {
+                    document.getElementById('login-email').innerHTML = '<option value="demo">【デモ】システムに接続中</option>';
+                }, 1000);
+                return;
+            }
+            google.script.run
+                .withSuccessHandler(list => {
+                    const sel = document.getElementById('login-email');
+                    let optionsHtml = '<option value="">自分の名前を選択してください</option>';
+                    optionsHtml += list.map(s => '<option value="' + s.email + '">' + s.name + '</option>').join('');
+                    sel.innerHTML = optionsHtml;
+                })
+                .withFailureHandler(e => {
+                    alert("ログイン情報の取得に失敗しました。再読み込みしてください。");
+                })
+                .getStaffList();
+        }
+
+        function doLogin() {
+            const sel = document.getElementById('login-email');
+            if (!sel.value) {
+                alert('名前を選択してください');
+                return;
+            }
+            CONFIG.email = sel.value;
+            CONFIG.name = sel.options[sel.selectedIndex].text;
+            localStorage.setItem('staffEmail', CONFIG.email);
+            localStorage.setItem('staffName', CONFIG.name);
+            location.reload();
+        }
+
+        function updateUIDisplay() {
+            const shortName = CONFIG.name.replace('ナース', '').trim();
+            document.getElementById('greeting-name').innerText = shortName;
+            document.getElementById('setting-staff-name-display').innerText = CONFIG.name;
+            document.getElementById('setting-staff-email-display').innerText = CONFIG.email;
+        }
+
+        function startApp() {
+            refreshTasks();
+            setInterval(refreshTasks, 30000); 
+            setInterval(checkAlerts, 5000);   
+        }
+
+        function manualRefresh() {
+            const btn = document.getElementById('btn-refresh');
+            const icon = btn.querySelector('i');
+            
+            icon.classList.add('fa-spin');
+            btn.classList.add('bg-teal-100');
+            
+            refreshTasks(() => {
+                setTimeout(() => {
+                    icon.classList.remove('fa-spin');
+                    btn.classList.remove('bg-teal-100');
+                }, 500);
+            });
+        }
+
+        function refreshTasks(callback) {
+            if (!CONFIG.email) {
+                if (callback) callback();
+                return;
+            }
+            
+            if(typeof google !== 'undefined' && google.script) {
+                google.script.run
+                    .withSuccessHandler(json => {
+                        let tasks = [];
+                        try { tasks = typeof json === 'string' ? JSON.parse(json) : json; } catch(e) { tasks = []; }
+                        myTasks = tasks;
+                        const activeTasks = tasks.filter(t => String(t.status).trim() !== '完了');
+                        
+                        const list = document.getElementById('task-list-container');
+                        document.getElementById('task-count-display').innerText = activeTasks.length;
+                        
+                        if(activeTasks.length === 0) { 
+                            list.innerHTML = '<div class="text-center py-20 opacity-40 font-black"><i class="fa-solid fa-mug-hot text-4xl mb-3 text-teal-300"></i><p>現在のタスクはありません</p><p class="text-[10px] mt-2 font-medium">※右上の更新ボタンで再取得できます</p></div>'; 
+                            if(callback) callback();
+                            return; 
+                        }
+                        
+                        let htmlStr = '';
+                        activeTasks.forEach(t => {
+                            const isLate = determineTriageClass(t.time) === 'triage-warning';
+                            let blueLamp = t.isSupportRequested ? '<div class="lamp-support"><i class="fa-solid fa-bullhorn text-xl"></i></div>' : '';
+                            
+                            let opts = '';
+                            let hasOpt = false;
+                            if (t.options && String(t.options).trim() !== '') {
+                                hasOpt = true;
+                                const optArray = String(t.options).split(/[,、]/).map(o => o.trim()).filter(o => o);
+                                let optOptions = optArray.map(o => '<option value="' + o + '">' + o + '</option>').join('');
+                                opts = '<div class="mt-4 bg-slate-50 border border-slate-200 p-1.5 rounded-xl"><select id="sel-' + t.id + '" class="w-full bg-transparent text-sm font-bold p-2 outline-none pointer-events-auto text-teal-800">' + optOptions + '</select></div>';
+                            }
+                            
+                            const isVital = String(t.content).includes('検温') || String(t.content).includes('バイタル');
+                            let vitalInputHtml = '';
+                            if (isVital) {
+                                vitalInputHtml = `
+                                <div class="mt-4 bg-white border border-teal-100 rounded-2xl p-4 shadow-sm pointer-events-auto relative z-20">
+                                    <p class="text-[10px] font-black text-teal-600 uppercase tracking-widest mb-3 flex items-center gap-1.5"><i class="fa-solid fa-heart-pulse"></i> バイタル記録</p>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label class="text-[10px] font-bold text-slate-400 block mb-1">体温 (℃)</label>
+                                            <input type="number" id="v-bt-${t.id}" step="0.1" class="vital-input w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-black text-slate-700" placeholder="36.5">
+                                        </div>
+                                        <div>
+                                            <label class="text-[10px] font-bold text-slate-400 block mb-1">脈拍 (/分)</label>
+                                            <input type="number" id="v-hr-${t.id}" class="vital-input w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-black text-slate-700" placeholder="70">
+                                        </div>
+                                        <div class="col-span-2">
+                                            <label class="text-[10px] font-bold text-slate-400 block mb-1">血圧 (mmHg) 上 / 下</label>
+                                            <div class="flex items-center gap-2">
+                                                <input type="number" id="v-bph-${t.id}" class="vital-input w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-black text-slate-700 text-center" placeholder="120">
+                                                <span class="text-slate-300 font-black text-lg">/</span>
+                                                <input type="number" id="v-bpl-${t.id}" class="vital-input w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm font-black text-slate-700 text-center" placeholder="80">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>`;
+                            }
+                            
+                            htmlStr += `
+                            <div id="card-${t.id}" class="medical-card ${isLate ? 'triage-warning' : 'triage-normal'}">
+                                ${blueLamp}
+                                <div onclick="handleTaskEmergency('${t.patient}', '${t.room}')" class="emergency-trigger-btn">
+                                    <i class="fa-solid fa-triangle-exclamation"></i>
+                                </div>
+                                <div class="p-6 md:p-8">
+                                    <div class="flex justify-between items-start mb-4">
+                                        <div class="flex items-center gap-3">
+                                            <span class="bg-teal-800 text-white px-3 py-1 rounded-lg text-xs font-black font-mono shadow-sm">${t.time}</span>
+                                            <span class="text-[10px] text-teal-700 font-bold border border-teal-200 bg-teal-50 px-2 py-1 rounded-md">Rm.${t.room}</span>
+                                            ${isLate ? '<span class="text-[10px] font-bold text-amber-600 animate-pulse bg-amber-50 px-2 py-1 rounded-md"><i class="fa-solid fa-clock"></i> ⚠️遅延</span>' : ''}
+                                        </div>
+                                    </div>
+                                    <h3 class="text-xl font-black text-slate-800 mb-1.5">${t.patient} 様</h3>
+                                    <p class="text-sm font-bold text-teal-600">${t.content}</p>
+                                    ${t.note ? `<p class="text-[11px] text-slate-500 mt-2.5 font-medium bg-slate-50 p-2.5 rounded-lg border border-slate-100"><i class="fa-solid fa-info-circle mr-1 text-teal-400"></i>${t.note}</p>` : ''}
+                                    
+                                    ${opts}
+                                    ${vitalInputHtml}
+                                    
+                                    <div class="flex gap-3 mt-6 relative z-20">
+                                        <button onclick="openDelegateModal('${t.id}')" class="flex-1 py-3.5 rounded-xl border border-slate-200 text-slate-400 hover:text-amber-500 text-xs font-black uppercase active:bg-slate-50 shadow-sm bg-white transition-colors">Help</button>
+                                        <button onclick="openCompleteModal('${t.id}', ${hasOpt}, ${isVital})" class="flex-[2.5] btn-done py-3.5 text-xs uppercase active:scale-[0.97] transition-transform">Complete</button>
+                                    </div>
+                                </div>
+                            </div>`;
+                        });
+                        list.innerHTML = htmlStr;
+                        if(callback) callback();
+                    })
+                    .withFailureHandler(err => {
+                        if(callback) callback();
+                    })
+                    .getMyTasks(CONFIG.email);
+            } else {
+                if (callback) callback();
+            }
+        }
+
+        // ==============================================
+        // 🌟 NEW: 物品計上＆タスク完了ロジック
+        // ==============================================
+
+        function openCompleteModal(id, hasOpt, isVital) {
+            document.getElementById('complete-task-id').value = id;
+            document.getElementById('complete-has-opt').value = hasOpt;
+            document.getElementById('complete-is-vital').value = isVital;
+            usedItems = []; 
+            renderUsedItems();
+            document.getElementById('item-select').value = "";
+            document.getElementById('complete-modal').classList.add('active');
+        }
+
+        function closeCompleteModal() {
+            document.getElementById('complete-modal').classList.remove('active');
+        }
+
+        function addItemToTask() {
+            const select = document.getElementById('item-select');
+            const itemId = select.value;
+            if (!itemId) return;
+
+            const itemDef = inventoryItems.find(i => i.id === itemId);
+            const existing = usedItems.find(i => i.id === itemId);
+            
+            if (existing) {
+                existing.qty += (itemDef.unit === 'ml' ? 10 : 1);
+            } else {
+                usedItems.push({ ...itemDef, qty: (itemDef.unit === 'ml' ? 10 : 1) });
+            }
+            
+            select.value = "";
+            renderUsedItems();
+        }
+
+        function updateItemQty(id, delta) {
+            const item = usedItems.find(i => i.id === id);
+            if(item) {
+                item.qty += delta;
+                if(item.qty <= 0) {
+                    usedItems = usedItems.filter(i => i.id !== id);
+                }
+                renderUsedItems();
+            }
+        }
+        
+        function setItemQty(id, val) {
+            const num = Number(val);
+            if(num > 0) {
+                const item = usedItems.find(i => i.id === id);
+                if(item) item.qty = num;
+            } else {
+                usedItems = usedItems.filter(i => i.id !== id);
+            }
+            renderUsedItems();
+        }
+
+        function removeUsedItem(id) {
+            usedItems = usedItems.filter(i => i.id !== id);
+            renderUsedItems();
+        }
+
+        function renderUsedItems() {
+            const container = document.getElementById('used-items-list');
+            if(usedItems.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            let html = '';
+            usedItems.forEach(item => {
+                html += `
+                <div class="flex items-center justify-between bg-white border border-slate-100 p-2.5 rounded-lg shadow-sm mb-2">
+                    <div class="flex-1 truncate text-[13px] font-bold text-slate-700 mr-2">${item.name}</div>
+                    <div class="flex items-center bg-slate-50 rounded-md border border-slate-200">
+                        <button onclick="updateItemQty('${item.id}', -1)" class="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-slate-200 rounded-md active:bg-slate-300"><i class="fa-solid fa-minus text-[10px]"></i></button>
+                        <input type="number" min="1" class="w-10 text-center bg-transparent font-black text-sm text-slate-700 outline-none" value="${item.qty}" onchange="setItemQty('${item.id}', this.value)">
+                        <button onclick="updateItemQty('${item.id}', 1)" class="w-8 h-8 flex items-center justify-center text-slate-500 hover:bg-slate-200 rounded-md active:bg-slate-300"><i class="fa-solid fa-plus text-[10px]"></i></button>
+                    </div>
+                    <span class="text-[10px] text-slate-400 w-6 text-center ml-1 font-bold">${item.unit}</span>
+                    <button onclick="removeUsedItem('${item.id}')" class="text-rose-400 hover:text-rose-600 p-2 ml-1"><i class="fa-regular fa-trash-can"></i></button>
+                </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function submitTaskAndItems() {
+            const id = document.getElementById('complete-task-id').value;
+            const hasOpt = document.getElementById('complete-has-opt').value === 'true';
+            const isVital = document.getElementById('complete-is-vital').value === 'true';
+
+            let val = "";
+            if(hasOpt) {
+                const sel = document.getElementById('sel-' + id);
+                if(sel) val = sel.value;
+            }
+            let resultText = val; 
+            
+            if (isVital) {
+                let vitals = [];
+                const bt = document.getElementById('v-bt-' + id) ? document.getElementById('v-bt-' + id).value : null;
+                const hr = document.getElementById('v-hr-' + id) ? document.getElementById('v-hr-' + id).value : null;
+                const bph = document.getElementById('v-bph-' + id) ? document.getElementById('v-bph-' + id).value : null;
+                const bpl = document.getElementById('v-bpl-' + id) ? document.getElementById('v-bpl-' + id).value : null;
+                
+                if(bt) vitals.push('体温:' + bt + '℃');
+                if(bph || bpl) vitals.push('血圧:' + (bph||'-') + '/' + (bpl||'-'));
+                if(hr) vitals.push('脈拍:' + hr);
+                
+                if(vitals.length > 0) {
+                    resultText = (resultText ? resultText + ", " : "") + vitals.join(", ");
+                }
+            }
+
+            closeCompleteModal();
+
+            const taskIndex = myTasks.findIndex(t => t.id === id);
+            if (taskIndex !== -1) {
+                myTasks[taskIndex].status = '完了';
+                myTasks[taskIndex].result = resultText;
+            }
+            const card = document.getElementById('card-' + id);
+            if(card) {
+                card.classList.add('completing');
+                setTimeout(() => card.style.display = 'none', 400); 
+            }
+
+            if(typeof google !== 'undefined' && google.script) {
+                google.script.run
+                    .withSuccessHandler(res => { console.log("Task Updated"); refreshTasks(); })
+                    .withFailureHandler(err => { alert("タスク更新エラー: " + err.message); refreshTasks(); })
+                    .updateTaskStatus(id, "完了", "", resultText);
+                
+                if(usedItems.length > 0) {
+                    const usageData = {
+                        taskId: id,
+                        staffEmail: CONFIG.email,
+                        timestamp: new Date().toISOString(),
+                        consumedItems: usedItems.map(i => ({ itemId: i.id, qty: i.qty, unit: i.unit }))
+                    };
+                    
+                    google.script.run
+                        .withSuccessHandler(() => console.log("Usage Logged"))
+                        .withFailureHandler(e => console.error(e))
+                        .appendUsageLogs(usageData);
+                }
+            } else {
+                let msg = "業務の完了を記録しました。";
+                if(usedItems.length > 0) {
+                    msg += `\n(入力した ${usedItems.length}件 の物品消費データをMEDISISに計上しました)`;
+                }
+                setTimeout(() => alert(msg), 300);
+            }
+        }
+
+        function copyKarteLog() {
+            const doneTasks = myTasks.filter(t => String(t.status).trim() === '完了');
+            if(doneTasks.length === 0) {
+                alert("本日まだ完了したタスクがありません。");
+                return;
+            }
+            let text = "【本日業務ログ】\n";
+            doneTasks.forEach(t => {
+                text += `[${t.time}] Rm.${t.room} ${t.patient}様：${t.content}`;
+                if(t.result && t.result.trim() !== '') {
+                    text += `\n ┗ 結果: ${t.result}`; 
+                }
+                text += "\n";
+            });
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                alert("📋 電子カルテ用の記録をコピーしました！\nカルテに貼り付けてください。\n\n" + text);
+            } catch(e) { alert("コピーに失敗しました。"); }
+            document.body.removeChild(textarea);
+        }
+
+        function checkAlerts() {
+            if(typeof google === 'undefined' || !google.script) return;
+            
+            google.script.run.withSuccessHandler(res => {
+                try {
+                    const r = JSON.parse(res);
+                    const banner = document.getElementById('emergency-banner');
+                    
+                    if (r.active) {
+                        banner.classList.add('active'); 
+                        let msgHtml = "";
+                        let count = 0;
+                        if (r.alerts && r.alerts.length > 0) {
+                            count = r.alerts.length;
+                            msgHtml = r.alerts.map(a => {
+                                let m = a.message || "緊急事態発生";
+                                return '<div class="bg-rose-900/30 px-3 py-2 rounded-xl mb-1 shadow-inner border border-rose-400/50">' + m + '</div>';
+                            }).join('');
+                        } else if (r.message) {
+                            count = 1;
+                            msgHtml = '<div class="bg-rose-900/30 px-3 py-2 rounded-xl mb-1 shadow-inner border border-rose-400/50">' + r.message + '</div>';
+                        }
+                        document.getElementById('emergency-message').innerHTML = msgHtml;
+                        const countEl = document.getElementById('emg-count');
+                        if(countEl) countEl.innerText = count + "件";
+                        triggerVibrationAndSound(); 
+                    } else {
+                        banner.classList.remove('active');
+                        stopAlertSound();
+                    }
+                } catch(e) { console.error("Alert Parse Error:", e); }
+            }).checkEmergencyStatus();
+
+            google.script.run.withSuccessHandler(res => {
+                try {
+                    const r = JSON.parse(res);
+                    const container = document.getElementById('banner-container');
+                    
+                    const existingBanners = container.querySelectorAll('.banner-support');
+                    existingBanners.forEach(b => b.remove());
+
+                    if (r.active && r.requests) {
+                        r.requests.forEach(req => {
+                            const div = document.createElement('div');
+                            const bannerColor = req.type === 'YELLOW' ? 'banner-yellow' : 'banner-teal';
+                            const iconClass = req.type === 'YELLOW' ? 'fa-bell' : 'fa-bullhorn';
+                            const titleText = req.type === 'YELLOW' ? 'EARLY ALERT' : 'SUPPORT REQUEST';
+                            
+                            div.className = `alert-banner banner-support active ${bannerColor}`;
+                            div.addEventListener('click', function() { acceptSupport(req.taskId); });
+                            div.innerHTML = `
+                                <i class="fa-solid ${iconClass} text-2xl"></i>
+                                <div class="text-left">
+                                    <div class="text-[10px] font-black opacity-80 tracking-wider">${titleText}</div>
+                                    <div class="text-sm font-bold">Rm.${req.room} : ${req.patient}様</div>
+                                    <div class="text-[10px] mt-1 bg-white/20 rounded px-2 py-0.5 inline-block font-bold">タップして応援を引き受ける</div>
+                                </div>
+                            `;
+                            container.appendChild(div);
+                        });
+                        if(r.requests.length > 0 && navigator.vibrate) navigator.vibrate([500]);
+                    }
+                } catch(e) { console.error("Support Parse Error:", e); }
+            }).checkGlobalSupportRequests();
+        }
+
+        function openDelegateModal(id) { 
+            document.getElementById('delegate-task-id').value = id; 
+            selectLevel('BLUE'); 
+            document.getElementById('delegate-modal').classList.add('active'); 
+        }
+        function closeDelegateModal() { 
+            document.getElementById('delegate-modal').classList.remove('active'); 
+        }
+        
+        function selectLevel(l) { 
+            document.getElementById('delegate-level').value = l; 
+            document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('selected')); 
+            document.getElementById('btn-level-' + l.toLowerCase()).classList.add('selected'); 
+        }
+        
+        function submitDelegation() { 
+            const id = document.getElementById('delegate-task-id').value; 
+            const level = document.getElementById('delegate-level').value; 
+            const r = document.getElementById('delegate-reason').value; 
+            if(!r) { alert("理由を入力してください"); return; }
+            closeDelegateModal(); 
+            
+            const card = document.getElementById('card-' + id);
+            if(card) { 
+                card.classList.add('completing'); 
+                setTimeout(() => card.style.display = 'none', 400); 
+            }
+
+            if(typeof google !== 'undefined' && google.script) {
+                if (level === 'RED') { 
+                    google.script.run.triggerEmergency({ location: "病室", message: r, staffName: CONFIG.name }); 
+                }
+                google.script.run
+                    .withSuccessHandler(() => { refreshTasks(); checkAlerts(); })
+                    .withFailureHandler((err) => { alert("通信エラー: " + err.message); refreshTasks(); })
+                    .delegateTask(id, level, r);
+            }
+        }
+
+        function acceptSupport(taskId) {
+            if(!confirm("このタスクの応援を引き受けますか？")) return;
+            if(typeof google !== 'undefined' && google.script) {
+                google.script.run
+                    .withSuccessHandler(() => { alert("タスクを引き受けました！リストに追加されます。"); refreshTasks(); checkAlerts(); })
+                    .acceptSupportTask(taskId, CONFIG.email);
+            }
+        }
+
+        function handleTaskEmergency(p, r) { 
+            if(navigator.vibrate) navigator.vibrate([100,50,100]); 
+            if(confirm("緊急アラートを発報しますか？\n対象: " + p + "様")) {
+                if(typeof google !== 'undefined' && google.script) {
+                    google.script.run
+                        .withSuccessHandler(() => alert("発報しました。周囲のスタッフに通知されました。"))
+                        .triggerEmergency({ location: `Rm.${r}`, message: `${p}様の緊急事態`, staffName: CONFIG.name });
+                }
+            }
+        }
+        
+        function sendQuickMessage(text) { 
+            document.getElementById('chat-input').value = text; 
+            sendChat(); 
+        }
+        
+        function sendChat() { 
+            const inputEl = document.getElementById('chat-input');
+            const m = inputEl.value.trim(); 
+            if(!m) return; 
+            
+            addBubble(m, 'user'); 
+            inputEl.value = ''; 
+            
+            const loadingId = addBubble('<i class="fa-solid fa-circle-notch fa-spin text-teal-500 mr-2"></i>調べています...', 'ai'); 
+            
+            if(typeof google !== 'undefined' && google.script) {
+                google.script.run
+                    .withSuccessHandler(r => { document.getElementById(loadingId).innerHTML = r; })
+                    .withFailureHandler(e => { document.getElementById(loadingId).innerHTML = "<span class='text-rose-500'>⚠️ 通信エラーが発生しました。</span>"; })
+                    .callGeminiChat(m); 
+            } else {
+                setTimeout(() => { document.getElementById(loadingId).innerHTML = "デモ環境のため回答できません。"; }, 1000);
+            }
+        }
+        
+        function addBubble(t, type) { 
+            const c = document.getElementById('chat-history');
+            const b = document.createElement('div');
+            const id = 'm-' + Date.now(); 
+            b.id = id; 
+            b.className = 'chat-bubble ' + (type === 'user' ? 'chat-user' : 'chat-ai'); 
+            b.innerHTML = t; 
+            c.appendChild(b); 
+            c.scrollTop = c.scrollHeight;
+            return id; 
+        }
+
+        function determineTriageClass(timeStr) { 
+            try { 
+                if (!timeStr || !timeStr.includes(':')) return 'triage-normal'; 
+                const now = new Date(); 
+                const parts = timeStr.split(':');
+                const h = parseInt(parts[0], 10);
+                const m = parseInt(parts[1], 10);
+                
+                const t = new Date(); 
+                t.setHours(h, m, 0, 0); 
+                
+                return ((now - t) / (1000 * 60) > 60) ? 'triage-warning' : 'triage-normal'; 
+            } catch(e) { 
+                return 'triage-normal'; 
+            } 
+        }
+        
+        function triggerVibrationAndSound() { 
+            try { 
+                if(navigator.vibrate) navigator.vibrate([500,200,500]); 
+                if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); 
+                const o = audioCtx.createOscillator(); 
+                const g = audioCtx.createGain(); 
+                o.connect(g); 
+                g.connect(audioCtx.destination); 
+                o.type='sine'; 
+                o.frequency.setValueAtTime(880, audioCtx.currentTime); 
+                g.gain.setValueAtTime(0.05, audioCtx.currentTime); 
+                o.start(); 
+                o.stop(audioCtx.currentTime+0.5); 
+            } catch(e){} 
+        }
+        
+        function stopAlertSound() { 
+            try { if(navigator.vibrate) navigator.vibrate(0); } catch(e){} 
+        }
+        
+        function switchTab(t) { 
+            document.querySelectorAll('.view-section').forEach(e => e.classList.remove('active')); 
+            document.getElementById('view-' + t).classList.add('active'); 
+            document.querySelectorAll('.nav-item').forEach(e => e.classList.remove('active')); 
+            document.getElementById('nav-' + t).classList.add('active'); 
+            window.scrollTo({top:0}); 
+        }
+        
+        function logout() { 
+            localStorage.clear(); 
+            location.reload(); 
+        }
+    </script>
+</body>
+</html>

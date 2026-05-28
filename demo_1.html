@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MEDISIS - シフト管理ポータル (Admin)</title>
+  
+  <!-- Fonts & FontAwesome -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Sans+JP:wght@300;400;550;700;900&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'Noto Sans JP', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at 50% 0%, #0a0b12 0%, #030408 80%);
+      color: #e2e8f0;
+      min-height: 100vh;
+      background-attachment: fixed;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .scrollbar-nav::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .scrollbar-nav::-webkit-scrollbar-thumb {
+      background: rgba(168, 85, 247, 0.3);
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6 font-sans">
+
+  <div class="max-w-6xl mx-auto space-y-6 my-4">
+    <!-- 管理者ヘッダー -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 glass-card p-6 rounded-2xl">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+          <i class="fa-solid fa-user-shield text-2xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2 animate-pulse">
+            シフト管理・監査システム (Admin Center)
+            <span class="text-[9px] uppercase tracking-widest bg-purple-500/10 border border-purple-500/20 text-purple-300 font-bold px-2 py-0.5 rounded-full">中央管制</span>
+          </h1>
+          <p class="text-xs text-slate-400 mt-1">協守規約安全監視 & 打刻ログ整合性自動検証中</p>
+        </div>
+      </div>
+      
+      <!-- ロック・凍結コントロール -->
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-slate-400 font-bold hidden sm:inline">月次データ確定保護:</span>
+        <button id="freezeBtn" onclick="toggleFreezeState()" class="flex items-center gap-2 px-4 py-2.5 bg-slate-900 border border-purple-500/30 rounded-xl hover:bg-slate-800 transition-all text-xs font-bold text-slate-200">
+          <i id="freezeIcon" class="fa-solid fa-lock-open text-emerald-400"></i>
+          <span id="freezeText">ロック未適用 (編集可)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- スタッツカウンター -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-4">
+        <div class="w-10 h-10 rounded-xl bg-purple-500/5 text-purple-400 flex items-center justify-center border border-purple-500/10 shrink-0">
+          <i class="fa-solid fa-users"></i>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-400 font-bold block uppercase">在籍看護スタッフ</span>
+          <span class="text-lg font-black text-white">4 <span class="text-xs font-normal text-slate-400">名</span></span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-4">
+        <div class="w-10 h-10 rounded-xl bg-yellow-500/5 text-yellow-400 flex items-center justify-center border border-yellow-500/10 shrink-0">
+          <i class="fa-solid fa-file-circle-check"></i>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-400 font-bold block uppercase">希望申請提出率</span>
+          <span id="subRatioText" class="text-lg font-black text-white">75% <span class="text-xs font-normal text-slate-400">(3/4名)</span></span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-4">
+        <div class="w-10 h-10 rounded-xl bg-orange-500/5 text-orange-400 flex items-center justify-center border border-orange-500/10 shrink-0">
+          <i class="fa-solid fa-clock"></i>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-400 font-bold block uppercase">超過労働警戒</span>
+          <span class="text-lg font-black text-orange-400">1 <span class="text-xs font-normal text-slate-400">件</span></span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-4">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/5 text-emerald-400 flex items-center justify-center border border-emerald-500/10 shrink-0">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-400 font-bold block uppercase">打刻不整合率</span>
+          <span class="text-lg font-black text-emerald-400">0% <span class="text-xs font-normal text-slate-400">(全クリア)</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- メインセクショングリッド -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 左側：実績・希望収集進捗＆確定監査 (幅5/12) -->
+      <div class="lg:col-span-5 space-y-6">
+        <!-- 希望提出状況 -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <h2 class="text-sm font-bold text-slate-200 border-b border-white/5 pb-2.5 flex items-center gap-2">
+            <i class="fa-solid fa-clipboard-question text-purple-400"></i>
+            シフト希望提出状況（2026年6月度）
+          </h2>
+
+          <div class="space-y-3" id="submissionList">
+            <!-- 渡辺 -->
+            <div id="sub-row-103" class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+              <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <div>
+                  <div class="text-xs font-bold text-slate-200">渡辺 舞 (Watanabe)</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">申請日: 5月18日 | 希望休: 3日</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">提出完了</span>
+            </div>
+            <!-- 木村 -->
+            <div id="sub-row-101" class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+              <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <div>
+                  <div class="text-xs font-bold text-slate-200">木村 結衣 (Kimura)</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">申請日: 5月20日 | 希望休: 2日</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">提出完了</span>
+            </div>
+            <!-- 長谷川 -->
+            <div id="sub-row-102" class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+              <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <div>
+                  <div class="text-xs font-bold text-slate-200">長谷川 拓真 (Hasegawa)</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">申請日: 5月21日 | 希望休: 2日</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">提出完了</span>
+            </div>
+            <!-- 小林 -->
+            <div id="sub-row-104" class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+              <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                <div>
+                  <div class="text-xs font-bold text-slate-200">小林 優太 (Kobayashi)</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">未提出 | 催促メール送信可</div>
+                </div>
+              </div>
+              <button onclick="remindStaff('小林')" class="text-[10px] font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-2 py-1 rounded-lg transition-colors cursor-pointer">催促送信</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 36協定/保護ロック規則のステータスパネル -->
+        <div class="glass-card rounded-2xl p-5 space-y-3.5 text-xs text-slate-400">
+          <h3 class="font-bold text-slate-200 border-b border-white/5 pb-2">管理者保護ルール解説</h3>
+          <p class="leading-relaxed">本日の打刻確認・月次承認後、右上の『月次データ確定保護』を有効化（ロック）することで以下の高度な自動防御が働きます：</p>
+          <ul class="space-y-2 pl-1.5 leading-relaxed">
+            <li class="flex items-start gap-1.5"><i class="fa-solid fa-lock text-purple-400 mt-0.5"></i>スタッフ端末からの過去打刻ログの修正不可（全強制ロック）</li>
+            <li class="flex items-start gap-1.5"><i class="fa-solid fa-file-shield text-purple-400 mt-0.5"></i>スプレッドシート（Shift_Database）のマスターセルの自動読み取り専用化</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 右側：打刻ログ監査チェッカーセンター (幅7/12) -->
+      <div class="lg:col-span-7">
+        <div class="glass-card rounded-3xl p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+              <i class="fa-solid fa-file-invoice text-purple-400"></i>
+              本日の打刻ログ・監査センター (本日分)
+            </h2>
+            <span class="text-[9px] font-mono text-slate-500">REALTIME AUDITOR</span>
+          </div>
+
+          <div class="bg-slate-900/60 border border-white/5 rounded-xl p-3 text-xs text-slate-400 flex items-center justify-between gap-1.5">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-magnifying-glass-chart text-purple-400"></i>遅延証明画像・メモが添付されたログは赤枠または詳細表示アイコンがつきます。</span>
+            <button onclick="addNewMockLog()" class="shrink-0 bg-purple-500 hover:bg-purple-600 text-slate-950 font-black text-[10px] px-2.5 py-1 rounded-lg transition-colors cursor-pointer">テスト打刻疑似同期</button>
+          </div>
+
+          <!-- 監査対象ログテーブル -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse min-w-[500px]">
+              <thead>
+                <tr class="text-slate-400 border-b border-white/5 pb-2">
+                  <th class="pb-3 text-center w-12">検証</th>
+                  <th class="pb-3">スタッフ氏名</th>
+                  <th class="pb-3">打刻区分</th>
+                  <th class="pb-3 font-mono">打刻時刻</th>
+                  <th class="pb-3">メモ / 証明書類</th>
+                  <th class="pb-3 text-right">管理操作</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5" id="auditLogBody">
+                <!-- S-102 長谷川 -->
+                <tr id="log-row-1" class="hover:bg-white/3 transition-colors">
+                  <td class="py-4 text-center">
+                    <i class="fa-solid fa-circle-check text-emerald-400 text-sm" title="整合性監査PASS"></i>
+                  </td>
+                  <td class="py-4 font-bold text-slate-200">長谷川 拓真</td>
+                  <td class="py-4"><span class="bg-slate-800 text-slate-300 border border-white/5 px-2 py-0.5 rounded">退勤</span></td>
+                  <td class="py-4 font-mono font-bold text-slate-300">17:12:05</td>
+                  <td class="py-4 text-slate-400 italic">定時退勤。お疲れ様でした。</td>
+                  <td class="py-4 text-right">
+                    <button onclick="approveLog(1)" class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 px-2.5 py-1 rounded-lg cursor-pointer">承認</button>
+                  </td>
+                </tr>
+                <!-- S-103 渡辺 -->
+                <tr id="log-row-2" class="hover:bg-white/3 transition-colors bg-amber-500/5">
+                  <td class="py-4 text-center">
+                    <i class="fa-solid fa-circle-exclamation text-amber-400 text-sm" title="要確認メモあり"></i>
+                  </td>
+                  <td class="py-4 font-bold text-slate-200">渡辺 舞</td>
+                  <td class="py-4"><span class="bg-slate-800 text-slate-300 border border-white/5 px-2 py-0.5 rounded">出勤</span></td>
+                  <td class="py-4 font-mono font-bold text-slate-300">08:45:11</td>
+                  <td class="py-4 text-slate-300 leading-normal">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[9px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 shrink-0">遅延証明</span>
+                      <span class="truncate max-w-[150px]">中央線遅延による遅刻提出。</span>
+                    </div>
+                  </td>
+                  <td class="py-4 text-right flex items-center justify-end gap-1.5">
+                    <button onclick="viewEvidence('渡辺 舞', '中央線遅延証明書', '8:45')" class="text-[10px] font-bold text-purple-400 bg-purple-500/10 border border-purple-500/20 hover:bg-purple-500/20 px-2 py-1 rounded-lg cursor-pointer"><i class="fa-regular fa-image mr-0.5"></i>確認</button>
+                    <button onclick="approveLog(2)" class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 px-2.5 py-1 rounded-lg cursor-pointer">承認</button>
+                  </td>
+                </tr>
+                <!-- S-101 木村 -->
+                <tr id="log-row-3" class="hover:bg-white/3 transition-colors">
+                  <td class="py-4 text-center">
+                    <i class="fa-solid fa-circle-check text-emerald-400 text-sm" title="整合性監査PASS"></i>
+                  </td>
+                  <td class="py-4 font-bold text-slate-200">木村 結衣</td>
+                  <td class="py-4"><span class="bg-slate-800 text-slate-300 border border-white/5 px-2 py-0.5 rounded">出勤</span></td>
+                  <td class="py-4 font-mono font-bold text-slate-300">08:28:44</td>
+                  <td class="py-4 text-slate-400 italic">健康状態良好。日勤リーダー。</td>
+                  <td class="py-4 text-right">
+                    <button onclick="approveLog(3)" class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 px-2.5 py-1 rounded-lg cursor-pointer">承認</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- エビデンス保管プレビューモック -->
+  <div id="evidenceModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center z-50 hidden">
+    <div class="glass-card rounded-3xl p-6 max-w-sm w-[90%] space-y-4">
+      <div class="flex items-center justify-between border-b border-white/5 pb-2.5">
+        <h3 id="modalTitle" class="text-xs font-bold text-slate-200">添付画像プレビュー</h3>
+        <button onclick="closeEvidence()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div>
+        <div id="simulatedDoc" class="border border-white/10 rounded-2xl h-48 bg-slate-900/80 flex flex-col items-center justify-center relative overflow-hidden">
+          <i class="fa-solid fa-file-pdf text-purple-400 text-4xl mb-2 animate-bounce"></i>
+          <p id="docName" class="text-xs font-bold text-white">列車遅延証明書.pdf</p>
+          <p class="text-[10px] text-slate-500 mt-1">MEDISIS セキュア署名済み</p>
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950 to-transparent pointer-events-none opacity-80"></div>
+          <span class="absolute bottom-3 left-3 text-[10px] font-mono text-purple-400 border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 rounded shadow">EVIDENCE ATTACHED</span>
+        </div>
+      </div>
+      <div class="text-xs text-slate-400 leading-normal" id="modalDesc">
+        スタッフ：渡辺 舞<br>
+        メモ：JR中央線遅れ(15分)。遅延証明書を保管。
+      </div>
+      <button onclick="closeEvidence()" class="w-full py-2 bg-purple-600 hover:bg-purple-500 text-slate-950 font-black text-xs rounded-xl transition-all cursor-pointer">
+        閉じる
+      </button>
+    </div>
+  </div>
+
+  <!-- 確定保護・読み込み中オーバレイ -->
+  <div id="progressOverlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center z-50 hidden">
+    <i class="fa-solid fa-spinner fa-spin text-purple-400 text-4xl mb-4"></i>
+    <p id="progressText" class="font-extrabold text-purple-300 tracking-widest text-sm">協守ロックをスプレッドシートへ同期中...</p>
+  </div>
+
+  <script>
+    let isFrozen = false;
+
+    // 月次確定ロック切替
+    function toggleFreezeState() {
+      document.getElementById('progressText').innerText = isFrozen ? "ロックを解除、再同期中..." : "月次データを確定し、スプレッドシートを保護中...";
+      document.getElementById('progressOverlay').classList.remove('hidden');
+
+      setTimeout(() => {
+        document.getElementById('progressOverlay').classList.add('hidden');
+        isFrozen = !isFrozen;
+
+        const btn = document.getElementById('freezeBtn');
+        const icon = document.getElementById('freezeIcon');
+        const text = document.getElementById('freezeText');
+
+        if (isFrozen) {
+          btn.className = "flex items-center gap-2 px-4 py-2.5 bg-purple-950 border border-purple-500 hover:bg-purple-900 transition-all text-xs font-bold text-purple-200 shadow-[0_0_15px_rgba(168,85,247,0.3)]";
+          icon.className = "fa-solid fa-lock text-purple-400 animate-bounce";
+          text.innerText = "ロック適用中 (完全保護済)";
+          alert("🔒 【セキュアシールド適用】\n\n2026年6月度のシフト希望受付＆打刻修正ログは全て凍結されました。これ以後、スタッフ用のポータルからの追加・変更操作は制限されます。");
+        } else {
+          btn.className = "flex items-center gap-2 px-4 py-2.5 bg-slate-900 border border-purple-500/30 hover:bg-slate-800 transition-all text-xs font-bold text-slate-200";
+          icon.className = "fa-solid fa-lock-open text-emerald-400";
+          text.innerText = "ロック未適用 (編集可)";
+          alert("🔓 【ロック解除完了】\n\n編集権限のロックを解除しました。スタッフからの希望再入力・打刻の補正操作が一時的に許可されます。");
+        }
+      }, 1000);
+    }
+
+    // 催促送信
+    function remindStaff(name) {
+      alert(`✉️ 【催促メール通知】\n\n${name}さんへ、シフト希望の提出期日リマインダーを送信しました。`);
+    }
+
+    // 打刻履歴承認
+    function approveLog(id) {
+      const row = document.getElementById(`log-row-${id}`);
+      if (row) {
+        row.classList.add('opacity-40', 'pointer-events-none');
+        // 最初のチェックアイコン
+        const icon = row.querySelector('.fa-circle-check, .fa-circle-exclamation');
+        if (icon) {
+          icon.className = "fa-solid fa-check text-emerald-400 px-1 text-sm bg-emerald-500/10 rounded-full border border-emerald-500/10";
+        }
+        // 承認ボタンを非表示か無効に
+        const btn = row.querySelector('button:last-child');
+        if (btn) {
+          btn.innerText = "承認済";
+          btn.className = "text-[10px] font-bold text-slate-500 bg-slate-800 border border-white/5 px-2 py-0.5 rounded cursor-not-allowed";
+        }
+      }
+    }
+
+    // エビデンス確認
+    function viewEvidence(staff, doc, time) {
+      document.getElementById('modalTitle').innerText = `${staff} の添付書類`;
+      document.getElementById('docName').innerText = `${doc}.pdf`;
+      document.getElementById('modalDesc').innerHTML = `
+        スタッフ：${staff}<br>
+        提出対象：本日分 出勤打客 (${time})<br>
+        監査状況：JR東日本遅延認証適合 承認推奨
+      `;
+      document.getElementById('evidenceModal').classList.remove('hidden');
+    }
+
+    function closeEvidence() {
+      document.getElementById('evidenceModal').classList.add('hidden');
+    }
+
+    // 擬似デモ同期
+    function addNewMockLog() {
+      const names = ["小林 優太", "木村 結衣", "長谷川 拓真"];
+      const types = ["出勤", "退勤", "休憩開始"];
+      const rName = names[Math.floor(Math.random() * names.length)];
+      const rType = types[Math.floor(Math.random() * types.length)];
+      const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      // 新しい行作成
+      const tbody = document.getElementById('auditLogBody');
+      const tr = document.createElement('tr');
+      tr.className = "hover:bg-white/3 transition-colors text-purple-400";
+      tr.innerHTML = `
+        <td class="py-4 text-center">
+          <i class="fa-solid fa-circle-check text-emerald-400 text-sm" title="整合性監査PASS"></i>
+        </td>
+        <td class="py-4 font-bold text-slate-200">${rName}</td>
+        <td class="py-4"><span class="bg-purple-900/30 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded">${rType}</span></td>
+        <td class="py-4 font-mono font-bold text-slate-300">${timestamp}</td>
+        <td class="py-4 text-slate-500 italic">クラウドアダプタ連携(リアルタイム同期ログ)</td>
+        <td class="py-4 text-right">
+          <button onclick="this.disabled=true; this.innerText='承認済'; this.className='text-[10px] font-bold text-slate-500 bg-slate-800 border border-white/5 px-2 py-0.5 rounded cursor-not-allowed';" class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 px-2.5 py-1 rounded-lg cursor-pointer">承認</button>
+        </td>
+      `;
+
+      tbody.insertBefore(tr, tbody.firstChild);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MEDISIS - シフト希望申請ポータル</title>
+  
+  <!-- Fonts & FontAwesome -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Noto+Sans+JP:wght@300;400;550;700;900&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'Noto Sans JP', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at 50% 0%, #0d1220 0%, #05070f 80%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      background-attachment: fixed;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .calendar-cell {
+      aspect-ratio: 1 / 1;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    /* スムーズなスクロールバー対応 */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(20, 184, 166, 0.3);
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(20, 184, 166, 0.6);
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6 font-sans">
+
+  <div class="max-w-4xl mx-auto space-y-6 my-4">
+    <!-- ヘッダー -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 glass-card p-6 rounded-2xl">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+          <i class="fa-solid fa-calendar-plus text-2xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            シフト希望申請ポータル
+            <span class="text-[9px] uppercase tracking-widest bg-amber-500/10 border border-amber-500/20 text-amber-400 font-bold px-2 py-0.5 rounded-full">スタッフ専用</span>
+          </h1>
+          <p class="text-xs text-slate-400 mt-1">2026年6月度・希望シフトの受付期間中（締切：5月25日まで）</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-slate-400 font-semibold">申請スタッフ:</span>
+        <select id="staffSelect" onchange="handleStaffChange(this.value)" class="bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer">
+          <option value="S-103">渡辺 舞 (指導看護師)</option>
+          <option value="S-101">木村 結衣 (看護主任)</option>
+          <option value="S-102">長谷川 拓真 (准看護師)</option>
+          <option value="S-104">小林 優太 (新人看護師)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- メインカレンダーエリア (左2列幅) -->
+      <div class="lg:col-span-2 space-y-6">
+        <div class="glass-card rounded-3xl p-6 relative overflow-hidden">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+              <i class="fa-regular fa-calendar-check text-amber-400"></i>
+              カレンダー指示指定
+            </h2>
+            <div class="flex gap-2 text-xs">
+              <span class="flex items-center gap-1 text-slate-400"><span class="w-2.5 h-2.5 rounded-full bg-slate-800"></span>出勤可</span>
+              <span class="flex items-center gap-1 text-rose-400"><span class="w-2.5 h-2.5 rounded-full bg-rose-500/20 border border-rose-500/30"></span>希望休</span>
+              <span class="flex items-center gap-1 text-amber-400"><span class="w-2.5 h-2.5 rounded-full bg-amber-500/20 border border-amber-500/30"></span>希望早</span>
+              <span class="flex items-center gap-1 text-purple-400"><span class="w-2.5 h-2.5 rounded-full bg-purple-500/20 border border-purple-500/30"></span>希望遅</span>
+            </div>
+          </div>
+
+          <!-- 打刻タイトルのガイド -->
+          <div class="mb-4 bg-slate-900/60 border border-white/5 rounded-xl p-3 text-xs text-slate-400 flex items-center gap-2">
+            <i class="fa-solid fa-circle-info text-amber-400 text-sm"></i>
+            <span>カレンダーの日付をタップして希望状態を切り替えてください。</span>
+          </div>
+
+          <!-- カレンダーグリッド -->
+          <div>
+            <!-- 日〜土ヘッダー -->
+            <div class="grid grid-cols-7 text-center text-xs font-bold text-slate-400 pb-3 border-b border-white/5">
+              <div class="text-rose-400">日</div>
+              <div>月</div>
+              <div>火</div>
+              <div>水</div>
+              <div>木</div>
+              <div>金</div>
+              <div class="text-sky-400">土</div>
+            </div>
+
+            <!-- カレンダー本体 (2026年6月: 月曜始まり、30日間) -->
+            <div class="grid grid-cols-7 gap-2 mt-3" id="calendarGrid">
+              <!-- 空きセル (2026年6月1日は月曜日) -->
+              <div class="calendar-cell bg-transparent rounded-2xl flex items-center justify-center opacity-30 text-slate-600 text-xs">-</div>
+              <!-- 1〜30日をJSで描画 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 休み理由の収集欄 -->
+        <div class="glass-card rounded-2xl p-6">
+          <label class="block text-sm font-bold text-slate-200 mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-comment-dots text-amber-400"></i>
+            希望休・特定シフトの申請理由
+          </label>
+          <textarea id="reasonText" placeholder="例：6/14、15日は学会への出席と発表を予定しているため。よろしくお願いいたします。" class="w-full h-24 bg-slate-900/60 border border-white/10 rounded-xl p-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 resize-none font-sans" oninput="updateEstimate()"></textarea>
+          <p class="text-[10px] text-slate-500 mt-1">※看護局の要配慮事項に準拠し、理由の記述は自動的に管理者ダッシュボードに反映・集計されます。</p>
+        </div>
+      </div>
+
+      <!-- サイドバー診断・算出 (右1列幅) -->
+      <div class="space-y-6">
+        
+        <!-- 見込み労働時間の自動算出 & 36協定チェック -->
+        <div class="glass-card rounded-3xl p-6 space-y-5">
+          <h2 class="text-xs font-bold uppercase tracking-widest text-slate-400 flex items-center justify-between border-b border-white/5 pb-3">
+            <span>リアルタイム診断</span>
+            <span class="text-[10px] text-amber-400">LIVE ESTIMATOR</span>
+          </h2>
+
+          <div class="space-y-4">
+            <!-- シフト集計 -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-rose-500/10 border border-rose-500/15 p-2 rounded-xl">
+                <span class="block text-[10px] text-rose-300">希望休</span>
+                <span id="offCount" class="text-lg font-black text-rose-400">0</span><span class="text-[10px] text-rose-300">日</span>
+              </div>
+              <div class="bg-amber-500/10 border border-amber-500/15 p-2 rounded-xl">
+                <span class="block text-[10px] text-amber-300">希望早</span>
+                <span id="earlyCount" class="text-lg font-black text-amber-400">0</span><span class="text-[10px] text-amber-300">日</span>
+              </div>
+              <div class="bg-purple-500/10 border border-purple-500/15 p-2 rounded-xl">
+                <span class="block text-[10px] text-purple-300">希望遅</span>
+                <span id="lateCount" class="text-lg font-black text-purple-400">0</span><span class="text-[10px] text-purple-300">日</span>
+              </div>
+            </div>
+
+            <!-- 想定見込み労働時間 -->
+            <div class="bg-slate-900/80 border border-white/5 rounded-2xl p-4 text-center">
+              <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1">当月の見込み労働時間</span>
+              <div class="flex items-baseline justify-center gap-1">
+                <span id="estimatedHours" class="text-3xl font-black text-white font-mono">160</span>
+                <span class="text-xs text-slate-400">時間</span>
+              </div>
+              <p class="text-[10px] text-slate-500 mt-1">基準基本時間: 160h (1日8時間換算)</p>
+            </div>
+
+            <!-- 36協定 & 労務安全アラート -->
+            <div id="laborSafetyCard" class="p-3.5 rounded-xl text-xs border flex items-start gap-2.5 transition-all">
+              <!-- JSで内容書き換え -->
+            </div>
+          </div>
+
+          <!-- 提出ボタン -->
+          <button onclick="handleSubmit()" class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-black text-sm py-3.5 rounded-2xl flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer">
+            <i class="fa-solid fa-paper-plane"></i>
+            シフト希望を申請する
+          </button>
+        </div>
+
+        <!-- 実績履歴、または注意事項 -->
+        <div class="glass-card rounded-2xl p-5 space-y-3.5">
+          <h3 class="text-xs font-bold text-slate-300 border-b border-white/5 pb-2">シフト申請に関する規則</h3>
+          <ul class="text-[11px] text-slate-400 space-y-2 leading-relaxed">
+            <li class="flex items-start gap-1.5"><i class="fa-solid fa-circle-nodes text-amber-500 mt-0.5 shrink-0"></i>原則として週末の「希望休」は、月間3日までを目安として申請してください。</li>
+            <li class="flex items-start gap-1.5"><i class="fa-solid fa-circle-nodes text-amber-500 mt-0.5 shrink-0"></i>36協定監査システムが組み込まれており、想定時間が超過する場合は、申請前に確認のポップアップが表示されます。</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 同期・通信中オーバレイ -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center z-50 hidden">
+    <i class="fa-solid fa-spinner fa-spin text-amber-400 text-4xl mb-4"></i>
+    <p class="font-extrabold text-amber-300 tracking-widest text-sm">希望データを自動バリデーション中...</p>
+    <p class="text-slate-500 text-xs mt-1">協守マスターデータベースと照合中</p>
+  </div>
+
+  <!-- 成功モーダル -->
+  <div id="successOverlay" class="fixed inset-0 bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center z-50 hidden">
+    <div class="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center border border-green-500/20 text-green-400 text-2xl mb-4 animate-bounce">
+      <i class="fa-solid fa-check-double animate-pulse"></i>
+    </div>
+    <h2 class="text-xl font-bold text-white mb-1">シフト希望申請の送信完了</h2>
+    <p id="successStaffMsg" class="text-sm text-slate-400">渡辺 舞さんの希望申請を受理しました</p>
+    <div class="bg-white/5 border border-white/5 p-4 rounded-xl text-left text-xs max-w-sm mt-4 text-slate-300 leading-relaxed font-mono">
+      📄 処理ログ：<br>
+      • システム監査: 適用適合(36協定・就業規則適合)<br>
+      • スプレッドシート同期: 正常に同期されました
+    </div>
+    <button onclick="closeSuccess()" class="mt-6 px-6 py-2 bg-slate-800 text-slate-300 border border-white/10 rounded-full text-xs font-bold hover:bg-slate-700 transition-colors">
+      ポータルを閉じる
+    </button>
+  </div>
+
+  <script>
+    // 6月のカレンダーデータ
+    // 2026年6月1日＝月曜日
+    // 日付ごとの希望型: 'none' (出勤可能), 'off' (希望休), 'early' (希望早番), 'late' (希望遅番)
+    const calendarDays = [];
+    const weekdays = ["月", "火", "水", "木", "金", "土", "日"];
+
+    // 各スタッフごとの初期希望
+    const staffInitData = {
+      'S-103': { off: [14, 15, 21], early: [3, 8], late: [18, 26], reason: '6/14-15は学会出席のため希望休。その他の日は不問です。' },
+      'S-101': { off: [7, 28], early: [1, 22], late: [12, 19], reason: '日曜日の家庭の用事のため希望休をお願いします。' },
+      'S-102': { off: [5, 20], early: [10], late: [17], reason: '資格講習のため5日は希望休です。' },
+      'S-104': { off: [1、11], early: [], late: [25], reason: '何卒よろしくお願いいたします。' }
+    };
+
+    let activeStaffId = 'S-103';
+
+    // カレンダーの作成・初期化
+    function initCalendar() {
+      const data = staffInitData[activeStaffId] || { off: [], early: [], late: [], reason: '' };
+      calendarDays.length = 0;
+      
+      for (let d = 1; d <= 30; d++) {
+        let state = 'none';
+        if (data.off.includes(d)) state = 'off';
+        else if (data.early.includes(d)) state = 'early';
+        else if (data.late.includes(d)) state = 'late';
+        
+        calendarDays.push({ day: d, state: state });
+      }
+
+      document.getElementById('reasonText').value = data.reason || '';
+      renderCalendar();
+      updateEstimate();
+    }
+
+    // カレンダーグリッド描画
+    function renderCalendar() {
+      const grid = document.getElementById('calendarGrid');
+      // クリア (最初の空きセル以外)
+      grid.innerHTML = '<div class="calendar-cell bg-transparent rounded-2xl flex items-center justify-center opacity-30 text-slate-600 text-xs">-</div>';
+
+      calendarDays.forEach(item => {
+        const wday = (item.day) % 7; // 1日は月曜日、土曜日は6日・13日、日曜日は7日・14日
+        let wdayClass = 'text-slate-300';
+        if (wday === 6) wdayClass = 'text-sky-400';
+        else if (wday === 0) wdayClass = 'text-rose-400';
+
+        let stateBg = 'bg-slate-900/40 border border-white/5 hover:bg-slate-800/60';
+        let stateText = '';
+        let badgeIcon = '';
+
+        if (item.state === 'off') {
+          stateBg = 'bg-rose-500/20 border border-rose-500/40 text-rose-400';
+          badgeIcon = '<i class="fa-solid fa-xmark text-[10px] mt-0.5"></i>';
+        } else if (item.state === 'early') {
+          stateBg = 'bg-amber-500/20 border border-amber-500/40 text-amber-400';
+          badgeIcon = '<i class="fa-solid fa-sun text-[10px] mt-0.5"></i>';
+        } else if (item.state === 'late') {
+          stateBg = 'bg-purple-500/20 border border-purple-500/40 text-purple-400';
+          badgeIcon = '<i class="fa-solid fa-moon text-[10px] mt-0.5"></i>';
+        }
+
+        const cell = document.createElement('div');
+        cell.className = `calendar-cell ${stateBg} rounded-2xl flex flex-col items-center justify-center cursor-pointer p-1.5 focus:outline-none select-none`;
+        cell.onclick = () => toggleDayState(item.day);
+        cell.innerHTML = `
+          <span class="text-xs font-bold ${wdayClass}">${item.day}</span>
+          <span class="text-[10px] font-semibold mt-0.5">${item.state === 'none' ? '出勤可' : item.state === 'off' ? '希望休' : item.state === 'early' ? '希望早' : '希望遅'}</span>
+          ${badgeIcon ? `<div class="mt-0.5">${badgeIcon}</div>` : ''}
+        `;
+        grid.appendChild(cell);
+      });
+    }
+
+    // 状態をローテーション： none -> off -> early -> late -> none
+    function toggleDayState(day) {
+      const idx = day - 1;
+      const states = ['none', 'off', 'early', 'late'];
+      const curIdx = states.indexOf(calendarDays[idx].state);
+      const nextState = states[(curIdx + 1) % states.length];
+      calendarDays[idx].state = nextState;
+      
+      renderCalendar();
+      updateEstimate();
+    }
+
+    // 診断計算
+    function updateEstimate() {
+      let off = 0;
+      let early = 0;
+      let late = 0;
+      calendarDays.forEach(item => {
+        if (item.state === 'off') off++;
+        else if (item.state === 'early') early++;
+        else if (item.state === 'late') late++;
+      });
+
+      document.getElementById('offCount').innerText = off;
+      document.getElementById('earlyCount').innerText = early;
+      document.getElementById('lateCount').innerText = late;
+
+      // 見込み労働時間の算出
+      // 基準は 30日 - 希望休x8h. 早番・遅番も1日8hとみなすが、仮に基準時間(月20日勤務*8h = 160h)
+      // 出勤日数 = 30日 - 空きセル1日分除く = 29日。
+      // 実労働日数 = (20日標準とする) 
+      // 詳しく計算： 予定される想定労働時間 = (30日(全日数) - 空きセル - 希望休日数) * 8時間
+      // 例: 希望休が3日なら (30 - 1 - 3)*8h = 208h。ただ実際は週休2日(全10日休み)が入るため、
+      // 確定休＝10日を基準とし、うち希望休をその中に含むとすると、
+      // 労働日計＝20日。希望休が増えても所定労働日数を差し引くか、もしくは、
+      // 単純計算： [基本勤務日数20日 - 希望休数] * 8時間 で計算します。
+      const estimatedSec = Math.max(0, (20 - off) * 8);
+      document.getElementById('estimatedHours').innerText = estimatedSec;
+
+      // 36協定・労働基準の安全監査カード
+      const alertCard = document.getElementById('laborSafetyCard');
+      if (estimatedSec <= 120) {
+        alertCard.className = "p-3.5 rounded-xl text-xs border bg-red-500/10 border-red-500/20 text-red-300 flex items-start gap-2.5";
+        alertCard.innerHTML = `
+          <i class="fa-solid fa-triangle-exclamation text-red-500 mt-0.5 text-base shrink-0"></i>
+          <div>
+            <span class="font-bold block text-red-200">労働時間過小警戒</span>
+            希望休が多すぎるため、当月度契約の月間標準160時間に満たない異常値（労働不足）となっています。予定を確認してください。
+          </div>
+        `;
+      } else if (off > 4) {
+        alertCard.className = "p-3.5 rounded-xl text-xs border bg-amber-500/10 border-amber-500/20 text-amber-300 flex items-start gap-2.5";
+        alertCard.innerHTML = `
+          <i class="fa-solid fa-circle-exclamation text-amber-400 mt-0.5 text-base shrink-0"></i>
+          <div>
+            <span class="font-bold block text-amber-200">希望休限度の超過</span>
+            就業規則上の希望休の上限（月4日）を超過して申請しています。承認には管理者側の手動確認が必要となる可能性があります。
+          </div>
+        `;
+      } else {
+        alertCard.className = "p-3.5 rounded-xl text-xs border bg-emerald-500/10 border-emerald-500/20 text-emerald-300 flex items-start gap-2.5";
+        alertCard.innerHTML = `
+          <i class="fa-solid fa-circle-check text-emerald-400 mt-0.5 text-base shrink-0"></i>
+          <div>
+            <span class="font-bold block text-emerald-200">協守安全基準に適合</span>
+            36協定規制基準および部署内就業規則に適合した見込み労働想定モデルです。
+          </div>
+        `;
+      }
+    }
+
+    // スタッフ切替
+    function handleStaffChange(sid) {
+      activeStaffId = sid;
+      initCalendar();
+    }
+
+    // 送信
+    function handleSubmit() {
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+      
+      const sel = document.getElementById('staffSelect');
+      const staffName = sel.options[sel.selectedIndex].text;
+
+      setTimeout(() => {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        document.getElementById('successStaffMsg').innerText = `${staffName} さんの最新希望申請を受理・登録しました`;
+        document.getElementById('successOverlay').classList.remove('hidden');
+      }, 1200);
+    }
+
+    function closeSuccess() {
+      document.getElementById('successOverlay').classList.add('hidden');
+    }
+
+    // 起動
+    initCalendar();
+  </script>
+</body>
+</html>

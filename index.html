@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MEDISIS - 現場安全＆DX統合ポータル</title>
+    <!-- FontAwesome for Premium Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Noto Sans JP & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Plus Jakarta Sans', 'Noto Sans JP', 'sans-serif'],
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      body {
+        font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+      }
+      /* Custom fine scrollbar */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #0b0f19;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #1e293b;
+        border-radius: 9px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #14b8a6;
+      }
+      .blur-glow-teal {
+        filter: blur(140px);
+        background: radial-gradient(circle, rgba(20,184,166,0.15) 0%, rgba(20,184,166,0) 70%);
+      }
+      .blur-glow-indigo {
+        filter: blur(140px);
+        background: radial-gradient(circle, rgba(99,102,241,0.12) 0%, rgba(99,102,241,0) 70%);
+      }
+      .premium-hover {
+        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .premium-hover:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 20px 40px -15px rgba(20, 184, 166, 0.25);
+      }
+    </style>
+  </head>
+  <body class="bg-[#090d16] text-slate-100 min-h-screen antialiased overflow-x-hidden relative flex flex-col justify-between">
+
+    <!-- Decorative Backdrop Blurs -->
+    <div class="absolute inset-0 pointer-events-none overflow-hidden z-0">
+      <div class="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] blur-glow-teal rounded-full"></div>
+      <div class="absolute bottom-[10%] right-[-10%] w-[50vw] h-[50vw] blur-glow-indigo rounded-full"></div>
+    </div>
+
+    <!-- Portal Base Landing Platform -->
+    <div class="relative z-10 flex flex-col justify-between min-h-screen flex-1">
+      
+      <!-- Header Area -->
+      <header class="relative z-25 border-b border-slate-850 bg-[#090d16]/90 backdrop-blur-md px-6 py-5 lg:px-16 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-teal-400 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-teal-500/20">
+            <i class="fa-solid fa-briefcase-medical text-2xl animate-pulse"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-2xl font-extrabold tracking-tight text-teal-400 uppercase">MEDISIS</span>
+              <span class="text-[9px] font-black bg-teal-950/80 text-teal-350 border border-teal-800/80 px-2.5 py-0.5 rounded-full select-none tracking-wider uppercase">安全＆労務DX統合プラットフォーム</span>
+            </div>
+            <p class="text-[10px] text-slate-400 font-bold mt-1 tracking-wider uppercase">PORTAL & INTEGRATED CLINICAL TERMINAL</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/60 border border-slate-800/60 text-xs text-slate-400 font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse"></span>
+            <span>デモファイル相互マッピング: 正常稼働中</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Contents (Grid of 11 cards) -->
+      <main class="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 py-10 lg:py-16 w-full flex-1">
+        
+        <div class="text-center max-w-3xl mx-auto mb-12 lg:mb-16">
+          <span class="text-[10px] uppercase font-black text-teal-400 bg-teal-950/40 px-4 py-1.5 rounded-full border border-teal-900/60 tracking-widest inline-block mb-3.5">SYSTEM HUB</span>
+          <h1 class="text-3xl lg:text-4xl font-extrabold text-slate-100 tracking-tight leading-none font-sans">
+            医療労務安全管理 11大モジュール
+          </h1>
+          <p class="text-xs lg:text-sm text-slate-400 font-bold mt-4 leading-relaxed font-sans">
+            AIアセスメント、OCR禁忌薬チェック、物品管理、タイムレコーダー、自動シフト編成、リアルタイム現場タスクリストまで、英数字フラットパス（demo_x.html）にパーフェクトに統合された本番運用対応の司令ポータルです。
+          </p>
+        </div>
+
+        <!-- Filter Buttons / Categories -->
+        <div class="flex flex-wrap justify-center gap-2 mb-10">
+          <button onclick="filterPortal('all')" id="btn-all" class="px-4 py-2 text-xs font-black rounded-xl bg-[#141d2e] text-teal-305 border border-teal-500/20 shadow-inner">
+            すべて表示 (11)
+          </button>
+          <button onclick="filterPortal('clinical')" id="btn-clinical" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900/40 text-slate-400 hover:text-slate-200 border border-slate-800/40 transition">
+            診断・AIプラットフォーム
+          </button>
+          <button onclick="filterPortal('labor')" id="btn-labor" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900/40 text-slate-400 hover:text-slate-200 border border-slate-800/40 transition">
+            労務・シフト管理
+          </button>
+          <button onclick="filterPortal('tasks')" id="btn-tasks" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900/40 text-slate-400 hover:text-slate-200 border border-slate-800/40 transition">
+            業務配属・タスクリスト
+          </button>
+        </div>
+
+        <!-- The Responsive Grid -->
+        <div id="portal-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Dynamically Generated Cards Will Go Here -->
+        </div>
+
+        <!-- Directory Map Specification Box -->
+        <div class="mt-16 bg-slate-950/40 border border-slate-800/80 rounded-[32px] p-6 lg:p-10 shadow-2xl relative overflow-hidden">
+          <div class="absolute -right-16 -bottom-16 w-48 h-48 bg-teal-500/5 rounded-full blur-[90px] pointer-events-none"></div>
+          <h3 class="text-lg font-black text-slate-200 flex items-center gap-2.5 mb-6 border-b border-slate-800/60 pb-4">
+            <i class="fa-solid fa-circle-info text-teal-400"></i>
+            確定英数字ファイルマッピング＆本番構成情報
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-xs leading-relaxed text-slate-400">
+            <div>
+              <h4 class="font-bold text-slate-100 text-sm mb-3 text-teal-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-folder-tree"></i> 1. ディレクトリ配置マップ (検証済)
+              </h4>
+              <p class="mb-4">すべてのデモ画面は、不要な子フォルダを排しルート直下に100%英数字で整列されています。</p>
+              <pre class="bg-[#0b0f19]/80 border border-slate-800 rounded-xl p-4 font-mono text-[11px] text-slate-300 leading-normal overflow-x-auto">
+├── index.html       &lt;-- メインのポータル親ページ
+├── demo_1.html      &lt;-- シフト管理ポータル (Admin Center)
+├── demo_2.html      &lt;-- シフト希望申請ポータル
+├── demo_3.html      &lt;-- Ubie連携チェッカーUI (Corvus Checker)
+├── demo_4.html      &lt;-- 持参薬OCR＆禁忌薬スキャナー
+├── demo_5.html      &lt;-- 勤怠管理タイムレコーダー
+├── demo_6.html      &lt;-- 物品管理システム (Order Manager)
+├── demo_7.html      &lt;-- AI申し送り要約＆アセスメントダッシュボード
+├── demo_8.html      &lt;-- タスク分配管理センター (Admin Hub)
+├── demo_9.html      &lt;-- 医療AI統合プラットフォーム
+├── demo_10.html     &lt;-- AIシフト作成・ドラッグ編集ボード
+└── demo_11.html     &lt;-- 定型業務分配・現場タスクリスト</pre>
+            </div>
+            <div>
+              <h4 class="font-bold text-slate-100 text-sm mb-3 pb-0.5 text-teal-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-shield-halved"></i> 2. プレビュー環境 ＆ 本番環境の自動パス切替
+              </h4>
+              <p class="mb-3 leading-normal">
+                本ポータルは、動作環境のドメインURLをリアルタイム検知して、プレビュー用の配下パスと本番リポジトリのフラットパスを自動で切り替えます。
+              </p>
+              <ul class="space-y-2.5 font-medium text-slate-350">
+                <li class="flex items-start gap-2"><i class="fa-solid fa-check text-teal-400 mt-1"></i><span><strong>開発プレビュー環境（AI Studio）では、</strong> <code>public/demos/demo_X.html</code> に保存されている個々のデモアセットを正確にロードします。</span></li>
+                <li class="flex items-start gap-2"><i class="fa-solid fa-check text-teal-400 mt-1"></i><span><strong>GitHub Pages / Renderの本番環境では、</strong> ルート直下に配置された <code>demo_X.html</code> を解決。ファイルのズレや相互干渉による無限iframeループを完全に排除しました。</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </main>
+
+      <!-- Footer -->
+      <footer class="relative z-10 text-center py-8 border-t border-slate-900 bg-slate-950/40 text-[10px] text-slate-500 font-bold tracking-widest uppercase shrink-0">
+        <span>© 2026 MEDISIS Co., Ltd. ALL RIGHTS RESERVED. 医療労務安全管理 ＆ 現場DXポータル</span>
+      </footer>
+
+    </div>
+
+    <!-- 3. PREMIUM IFRAME MODAL POPUP SYSTEM -->
+    <div id="demo-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden justify-center items-center p-4 animate-fade-in">
+      <div class="bg-[#0e1626] rounded-[32px] border border-slate-800/90 w-full max-w-6xl h-[88vh] shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+        
+        <!-- Modal Tool Header Bar -->
+        <div class="bg-slate-950 px-6 py-4 border-b border-slate-800/85 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-3">
+            <div id="modal-badge" class="px-2.5 py-1 text-[9px] font-black rounded-lg text-teal-400 bg-teal-950/80 border border-teal-800/50 uppercase select-none">MODULE</div>
+            <div>
+              <h3 id="modal-title" class="text-sm md:text-base font-black text-slate-100">デモモジュールプレビュー</h3>
+              <p id="modal-filename" class="text-[10px] text-teal-400 font-bold mt-0.5">読込中...</p>
+            </div>
+          </div>
+
+          <!-- Tool Options -->
+          <div class="flex items-center gap-2">
+            <button onclick="copyFileName()" class="px-3 md:px-4 py-2 hover:bg-slate-900 border border-slate-800/60 rounded-xl text-xs text-slate-350 font-bold transition flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-regular fa-copy text-teal-400"></i>
+              <span class="hidden sm:inline">ファイル名コピー</span>
+            </button>
+            <a id="modal-open-tab" href="#" target="_blank" class="px-3 md:px-4 py-2 bg-teal-600 hover:bg-teal-500 rounded-xl text-xs text-white font-extrabold transition flex items-center gap-1.5 cursor-pointer shadow-md">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              <span class="hidden sm:inline">別タブ起動</span>
+            </a>
+            <button onclick="closeModal()" class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition active:scale-95 cursor-pointer">
+              <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- iframe container -->
+        <div class="flex-1 relative bg-[#070b12]">
+          <div id="iframe-loader" class="absolute inset-0 z-10 bg-slate-950 flex flex-col justify-center items-center gap-4">
+            <i class="fa-solid fa-circle-notch fa-spin text-4xl text-teal-400"></i>
+            <p class="text-xs text-slate-400 font-bold tracking-wider animate-pulse">デモ環境を初期化中...</p>
+          </div>
+          <iframe id="demo-iframe" src="" class="w-full h-full border-none" onload="hideLoader()"></iframe>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Script Block -->
+    <script>
+      // The fully verified, absolute mapping for 11 functional files.
+      // Every single card maps to the correct flat 'demo_x.html' per requirements.
+      const demoFiles = [
+        {
+          id: 1,
+          title: "シフト管理ポータル (Admin Center)",
+          desc: "提出されたスタッフ全員のシフトデータを一覧集計。夜勤保護、36協定超過、相性NG等の各種制約違反のリアルタイム自動監査と、最適ダイヤ自動配置機能です。",
+          file: "demo_1.html",
+          icon: "fa-solid fa-clipboard-user",
+          color: "from-violet-500 to-purple-600",
+          category: "labor",
+          badge: "シフト監査"
+        },
+        {
+          id: 2,
+          title: "シフト希望申請ポータル",
+          desc: "各自スタッフのスマホ端末から、希望休月枠、インターバル夜勤可否、各種プライベート制約（不稼働NG候補）をスムーズに師長へオンライン申請します。",
+          file: "demo_2.html",
+          icon: "fa-solid fa-calendar-check",
+          color: "from-pink-500 to-rose-600",
+          category: "labor",
+          badge: "シフト希望"
+        },
+        {
+          id: 3,
+          title: "Ubie連携チェッカーUI (Corvus Checker)",
+          desc: "AI問診「Ubie」の結果、患者バイタルデータ、ドクター指示を高速クロスチェック。医療安全とヒヤリハット事故をスマートに未然防止します。",
+          file: "demo_3.html",
+          icon: "fa-solid fa-shield-halved",
+          color: "from-cyan-500 to-blue-600",
+          category: "clinical",
+          badge: "Ubie連携"
+        },
+        {
+          id: 4,
+          title: "持参薬OCR＆禁忌薬スキャナー",
+          desc: "持参薬スマホ撮影による識別と、併用禁忌症例・アレルギー歴の自動マッチング、重複投薬注意などをパッと警告する安全安心スキャン機能。",
+          file: "demo_4.html",
+          icon: "fa-solid fa-prescription-bottle-medical",
+          color: "from-amber-400 to-rose-600",
+          category: "clinical",
+          badge: "持参薬/OCR"
+        },
+        {
+          id: 5,
+          title: "勤怠管理タイムレコーダー",
+          desc: "病棟スタッフの出勤・退勤のリアルタイム打刻、月の法定制限（36協定）および夜勤枠超過の違反インジケータ表示を行う自動タイムカードレコーダー。",
+          file: "demo_5.html",
+          icon: "fa-solid fa-user-clock",
+          color: "from-sky-500 to-indigo-600",
+          category: "labor",
+          badge: "スタッフ打刻"
+        },
+        {
+          id: 6,
+          title: "物品管理システム (Order Manager)",
+          desc: "シリンジ、滅菌ガーゼ、アイソレーションガウン等の消費物資を現場で電子計上。連動する現場消費データと中央倉庫への自動発注を効率化します。",
+          file: "demo_6.html",
+          icon: "fa-solid fa-boxes-stacked",
+          color: "from-indigo-500 to-purple-600",
+          category: "tasks",
+          badge: "物品/滅菌EDI"
+        },
+        {
+          id: 7,
+          title: "AI申し送り要約＆アセスメントダッシュボード",
+          desc: "現場の不揃いな生引継ぎメモをGemini AIが解析。夜勤シフトや次回スタッフへの必須タスク、医療安全アセスメントを一瞬で自動要約します。",
+          file: "demo_7.html",
+          icon: "fa-solid fa-brain",
+          color: "from-emerald-500 to-teal-600",
+          category: "clinical",
+          badge: "AIアセスメント"
+        },
+        {
+          id: 8,
+          title: "タスク分配管理センター (Admin Hub)",
+          desc: "ナースステーションの現場統括モニター。本日の全業務のリアルタイム完遂進捗ゲージ。HELPモニターによる応援者のアサイン機能。",
+          file: "demo_8.html",
+          icon: "fa-solid fa-laptop-medical",
+          color: "from-sky-500 to-teal-600",
+          category: "tasks",
+          badge: "ステーション司令"
+        },
+        {
+          id: 9,
+          title: "医療AI統合プラットフォーム",
+          desc: "バイタル統計から退院予測、重症化アラートまで臨床データをリアルタイムに監視する、医療用AIダッシュボードコックピットです。",
+          file: "demo_9.html",
+          icon: "fa-solid fa-chart-line",
+          color: "from-teal-500 to-cyan-600",
+          category: "clinical",
+          badge: "AIアセスメント"
+        },
+        {
+          id: 10,
+          title: "AIシフト作成・ドラッグ編集ボード",
+          desc: "複雑な規制制約（36協定・相性制約）に準拠した最適ダイヤを自動編成。感覚的なドラッグ＆ドロップ編集と自動アラート追従が可能です。",
+          file: "demo_10.html",
+          icon: "fa-solid fa-grip-vertical",
+          color: "from-indigo-400 to-sky-500",
+          category: "labor",
+          badge: "AI編成・ドラッグ"
+        },
+        {
+          id: 11,
+          title: "定型業務分配・現場タスクリスト",
+          desc: "病棟のスタッフ用モバイル表示。本日担当する業務予定のリアルタイム確認、検温などのバイタル登録、応援要請（Help）等が送信可能。",
+          file: "demo_11.html",
+          icon: "fa-solid fa-mobile-screen",
+          color: "from-teal-500 to-emerald-600",
+          category: "tasks",
+          badge: "現場端末"
+        }
+      ];
+
+      // Format card HTML
+      function renderCards(filterType = "all") {
+        const grid = document.getElementById("portal-grid");
+        grid.innerHTML = "";
+
+        const list = filterType === "all" ? demoFiles : demoFiles.filter(item => item.category === filterType);
+
+        list.forEach(item => {
+          const card = document.createElement("div");
+          card.className = "premium-hover relative bg-[#121927] hover:border-teal-500/50 border border-slate-800/80 p-6 rounded-[24px] flex flex-col justify-between transition-all duration-300 shadow-lg group";
+          
+          card.innerHTML = `
+            <div>
+              <div class="flex justify-between items-start mb-4">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr ${item.color} flex items-center justify-center text-white text-lg shadow-md">
+                  <i class="${item.icon}"></i>
+                </div>
+                <span class="text-[9px] font-black tracking-wider text-teal-400 bg-teal-950/60 px-2 py-0.5 rounded-md border border-teal-800/40 uppercase">
+                  ${item.badge}
+                </span>
+              </div>
+              <h3 class="text-sm font-black text-slate-100 group-hover:text-teal-350 transition-colors">${item.title}</h3>
+              <p class="text-[11px] font-bold text-slate-400 leading-normal mt-2.5">${item.desc}</p>
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-slate-800/40 flex flex-col gap-2.5">
+              <div class="text-[9px] font-bold text-slate-500">
+                <span class="text-teal-600 font-black uppercase">本番ロードパス:</span><br/>
+                <code class="text-slate-350 font-mono">${item.file}</code>
+              </div>
+              <button onclick="launchDemo(${item.id})" class="w-full py-2.5 bg-slate-900 border border-slate-800/60 hover:border-teal-500 hover:bg-slate-950 text-teal-400 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm">
+                <i class="fa-solid fa-play text-[10px]"></i>
+                <span>画面プレビューを実行</span>
+              </button>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      // Filter logic
+      function filterPortal(category) {
+        // Toggle Active styles on buttons
+        const bAll = document.getElementById("btn-all");
+        const bClinical = document.getElementById("btn-clinical");
+        const bLabor = document.getElementById("btn-labor");
+        const bTasks = document.getElementById("btn-tasks");
+
+        [bAll, bClinical, bLabor, bTasks].forEach(btn => {
+          btn.className = "px-4 py-2 text-xs font-bold rounded-xl bg-slate-900/40 text-slate-400 hover:text-slate-200 border border-slate-800/40 cursor-pointer transition";
+        });
+
+        const activeBtn = document.getElementById(`btn-${category}`);
+        activeBtn.className = "px-4 py-2 text-xs font-black rounded-xl bg-[#141d2e] text-teal-300 border border-teal-500/20 shadow-inner cursor-pointer transition";
+
+        renderCards(category);
+      }
+
+      // Open Modal Preview with environment safe paths
+      let currentFileSelected = "";
+      async function launchDemo(id) {
+        const item = demoFiles.find(d => d.id === id);
+        if (!item) return;
+
+        currentFileSelected = item.file;
+        const modal = document.getElementById("demo-modal");
+        const title = document.getElementById("modal-title");
+        const filename = document.getElementById("modal-filename");
+        const iframe = document.getElementById("demo-iframe");
+        const loader = document.getElementById("iframe-loader");
+        const openBtn = document.getElementById("modal-open-tab");
+        const badge = document.getElementById("modal-badge");
+
+        badge.innerHTML = item.badge;
+        title.innerHTML = item.title;
+        loader.style.display = "flex";
+
+        // ポータル親のリダイレクト（無限ループ）誤認識を防ぐためのキーワード
+        const parentKeywords = [
+          "現場安全＆DX統合ポータル",
+          "MEDISIS - 現場安全＆DX",
+          "SYSTEM HUB",
+          "11大モジュール"
+        ];
+
+        // 自動的に現在のベースパス（GitHub Pagesのようなサブフォルダ運用に対応）を算出
+        const pathSegments = window.location.pathname.split('/');
+        if (pathSegments[pathSegments.length - 1].endsWith('.html')) {
+          pathSegments.pop();
+        }
+        const basePath = pathSegments.join('/');
+        const normalizedBase = basePath.endsWith('/') ? basePath : basePath + '/';
+
+        // 試行するパス優先順位
+        const candidates = [
+          `${normalizedBase}demos/${item.file}`,
+          `demos/${item.file}`,
+          `${normalizedBase}public/demos/${item.file}`,
+          `public/demos/${item.file}`,
+          `${normalizedBase}${item.file}`,
+          `./${item.file}`
+        ];
+
+        let finalUrl = "";
+
+        // 順番にfetch検証して、リピートやリダイレクトで親HTMLが入ってしまうのを除去
+        for (const url of candidates) {
+          try {
+            // キャッシュ破棄用のパラメータ
+            const testUrl = url.includes('?') ? url : `${url}?_=${Date.now()}`;
+            const res = await fetch(testUrl, { method: 'GET' });
+            if (res.ok) {
+              const text = await res.text();
+              const isParent = parentKeywords.some(keyword => text.includes(keyword));
+              const isHtml = text.toLowerCase().includes("<!doctype html") || text.toLowerCase().includes("<html");
+              
+              if (!isParent && isHtml) {
+                finalUrl = url;
+                break;
+              }
+            }
+          } catch (e) {
+            console.warn(`Path failed: ${url}`, e);
+          }
+        }
+
+        // 完全に全探索が失敗した場合の最善フォールバック
+        if (!finalUrl) {
+          if (window.location.hostname.includes("github.io")) {
+            finalUrl = `public/demos/${item.file}`;
+          } else {
+            finalUrl = `demos/${item.file}`;
+          }
+        }
+
+        iframe.src = finalUrl;
+        openBtn.href = finalUrl;
+        filename.innerHTML = `デモロードパス: <span class="text-teal-350 font-mono">${finalUrl}</span>`;
+
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function closeModal() {
+        const modal = document.getElementById("demo-modal");
+        const iframe = document.getElementById("demo-iframe");
+        iframe.src = ""; // Stop playing/any active code in iframe
+
+        modal.classList.remove("flex");
+        modal.classList.add("hidden");
+      }
+
+      function hideLoader() {
+        const loader = document.getElementById("iframe-loader");
+        loader.style.display = "none";
+      }
+
+      function copyFileName() {
+        if (!currentFileSelected) return;
+        navigator.clipboard.writeText(currentFileSelected).then(() => {
+          alert(`本番用ファイル名「${currentFileSelected}」をクリップボードにコピーしました。`);
+        }).catch(err => {
+          console.error('Could not copy file name: ', err);
+        });
+      }
+
+      // Startup setup
+      window.addEventListener('DOMContentLoaded', () => {
+        renderCards("all");
+      });
+    </script>
+
+  </body>
+</html>

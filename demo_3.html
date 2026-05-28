@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corvus Checker - 医療安全管理プラットフォーム</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        corePlugins: { preflight: false }
+      }
+    </script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+        
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Noto Sans JP', sans-serif;
+            background: #f8fafc; /* 背景をソリッドなライトグレーにしてアプリ感を向上 */
+            color: #1e293b;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+
+        .medical-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05);
+            border-radius: 16px;
+        }
+        .medical-input {
+            border: 1.5px solid #cbd5e1;
+            transition: all 0.2s;
+            background: #ffffff;
+            border-radius: 8px;
+        }
+        .medical-input:focus {
+            border-color: #0284c7;
+            box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.1);
+            outline: none;
+        }
+        /* マニュアル用装飾 */
+        .step-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 24px;
+            border: 1px solid #e2e8f0;
+            position: relative;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05);
+        }
+        .step-label {
+            position: absolute;
+            top: -16px;
+            left: 28px;
+            padding: 4px 20px;
+            background: #0369a1;
+            color: white;
+            border-radius: 30px;
+            font-weight: 900;
+            font-size: 14px;
+            box-shadow: 0 4px 12px rgba(3, 105, 161, 0.3);
+        }
+        .guide-text { line-height: 1.8; font-weight: 500; color: #475569; }
+        .emphasis { color: #0284c7; font-weight: 900; text-decoration: underline; text-decoration-color: #bae6fd; text-decoration-thickness: 4px; }
+        .ui-badge { background: #f1f5f9; padding: 2px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 700; color: #0f172a; font-size: 0.9em; }
+        
+        .custom-scroll::-webkit-scrollbar { width: 8px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; border: 2px solid white; }
+        
+        /* サイドバーのメニュースタイル */
+        .menu-item {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            transition: all 0.2s;
+            text-align: left;
+            background: transparent;
+            border: none;
+            color: #cbd5e1;
+            cursor: pointer;
+        }
+        .menu-item:hover {
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+        .menu-item.active {
+            background: #0ea5e9;
+            color: white;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- アイコンコンポーネント ---
+        const Shield = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>;
+        const Bird = ({ size = 24, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M16 7h.01"/><path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"/><path d="m20 7 2 .5-2 .5"/><path d="M10 18v3"/><path d="M14 17.75V21"/><path d="M7 18a6 6 0 0 0 3.84-10.61"/></svg>;
+        const AlertCircle = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>;
+        const Loader = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={`animate-spin ${className}`}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>;
+        const SearchIcon = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>;
+        const UserIcon = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
+        const Clipboard = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>;
+        const SettingsIcon = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>;
+        const HistoryIcon = ({ size = 18, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>;
+        const Sparkles = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg>;
+        const FileText = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>;
+        const Languages = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>;
+        const Activity = ({ size = 20, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>;
+
+        // AIツールの定義
+        const AI_TOOLS = [
+            { id: 'PRM-005', name: 'カルテSOAP作成', icon: Clipboard, color: 'text-blue-500', bgColor: 'bg-blue-100', status: 'active', desc: '主観的/客観的情報を分離しSOAP形式に成形' },
+            { id: 'PRM-006', name: '紹介状の下書き', icon: FileText, color: 'text-indigo-500', bgColor: 'bg-indigo-100', status: 'active', desc: '丁寧なトーンで事実に基づく紹介状ドラフトを作成' },
+            { id: 'PRM-004', name: '患者向け説明文', icon: Languages, color: 'text-teal-500', bgColor: 'bg-teal-100', status: 'active', desc: '専門用語を避け、分かりやすい服薬・症状説明を生成' },
+            { id: 'PRM-008', name: '検査値の異常抽出', icon: AlertCircle, color: 'text-amber-500', bgColor: 'bg-amber-100', status: 'active', desc: '検査結果から基準値外の数値のみを抽出' },
+            { id: 'PR-03', name: 'トリアージ補助', icon: Activity, color: 'text-red-500', bgColor: 'bg-red-100', status: 'planned', desc: '客観的指標に基づく緊急度の目安提示' },
+            { id: 'PR-02', name: '夕礼レポート生成', icon: Clipboard, color: 'text-purple-500', bgColor: 'bg-purple-100', status: 'planned', desc: '病棟の夕礼用サマリーを自動生成' },
+            { id: 'PR-10', name: '同意書サマリ', icon: FileText, color: 'text-emerald-500', bgColor: 'bg-emerald-100', status: 'planned', desc: '合併症リスク等を抽出したサマリー作成' },
+        ];
+
+        // 模擬患者データの一覧
+        const MOCK_PATIENT_DATA = {
+          'P-001': { id: 'P-001', name: '佐藤 花子', birthDate: '1945/03/12', pastHistory: '高血圧症、骨粗鬆症', allergies: ['ヨードアレルギー', 'アスピリン過敏'], currentMeds: ['アムロジピン錠5mg'], chiefComplaint: '食欲低下とふらつき', ubieSummary: '主訴：食欲低下とふらつきが2日前から継続。本日は夕方以降に見当識低下（現在地が分からなくなる等）が時折進行する傾向。水分指示に伴い循環動態の経過チェックが必要。' },
+          'P-002': { id: 'P-002', name: '鈴木 一郎', birthDate: '1938/08/24', pastHistory: '糖尿病、慢性腎不全', allergies: ['ペニシリン系抗菌薬'], currentMeds: ['メトホルミン内服、持続型インスリン'], chiefComplaint: '微熱傾向と軽度脱水', ubieSummary: '主訴：37.4℃前後の微熱。夜間にかけ活動性が上昇しやすく不穏・せん妄行動（バルーンカテーテルの自己抜去リスク等）に注意を要す。' },
+          'P-003': { id: 'P-003', name: '田中 幸子', birthDate: '1952/11/05', pastHistory: '特発性気管支喘息', allergies: ['キウイフルーツ類'], currentMeds: ['オルベスコ吸入'], chiefComplaint: '呼吸苦と軽度喘鳴', ubieSummary: '主訴：夜間に喘鳴、起坐呼吸への移行リスクあり。指示薬の準備を徹底。' }
+        };
+
+        function App() {
+            // 全体のビュー状態管理 ('dashboard', 'manual', またはプロンプトID)
+            const [currentView, setCurrentView] = useState('dashboard'); 
+            
+            const [patientData, setPatientData] = useState(MOCK_PATIENT_DATA['P-001']); 
+            const [isLoadingPatient, setIsLoadingPatient] = useState(false);
+            const [patientError, setPatientError] = useState('');
+            const [searchPatientId, setSearchPatientId] = useState('P-001');
+            
+            const [prescriptInput, setPrescriptInput] = useState('');
+            const [checkResult, setCheckResult] = useState(null);
+            const [searchQuery, setSearchQuery] = useState('');
+            const [searchResult, setSearchResult] = useState('');
+            
+            // AIアシスタント出力用
+            const [aiOutput, setAiOutput] = useState('');
+            const [isAiLoading, setIsAiLoading] = useState(false);
+
+            // ビュー切り替え時にAIの出力をリセットする
+            const handleViewChange = (view) => {
+                setCurrentView(view);
+                setAiOutput('');
+            };
+
+            const fetchPatient = (id) => {
+                if(!id) return;
+                const normalizedId = id.toUpperCase().trim();
+                setIsLoadingPatient(true); setPatientError(''); setPatientData(null); setCheckResult(null); setAiOutput('');
+                
+                setTimeout(() => {
+                    const matchedPatient = MOCK_PATIENT_DATA[normalizedId];
+                    if (matchedPatient) {
+                        setPatientData(matchedPatient);
+                    } else {
+                        setPatientError(`患者ID「${id}」が見つかりません。P-001, P-002, P-003を入力してください。`);
+                    }
+                    setIsLoadingPatient(false);
+                }, 400);
+            };
+
+            const handleCheck = () => {
+                if (!prescriptInput || !patientData) return;
+                setCheckResult({ status: 'loading', message: 'マスタ照合中...' });
+                
+                setTimeout(() => {
+                    const containsContraInInput = 
+                        prescriptInput.includes('ヨード') || 
+                        prescriptInput.includes('アスピリン') || 
+                        prescriptInput.includes('バイアスピリン');
+                    
+                    if (containsContraInInput && patientData.id === 'P-001') {
+                        setCheckResult({
+                            status: 'danger',
+                            message: `⚠️ 患者アレルギーおよび既往既定薬 [ヨードアレルギー・アスピリン過敏] との重複および重大な干渉を検出しました。`,
+                            alerts: [
+                                `アスピリン常用中への追加処方は出血傾向（既往：骨粗鬆症による転倒懸念に影響）を誘発、および佐藤様のアスピリン過敏発作に発展するリスクがあります。`
+                            ]
+                        });
+                    } else {
+                        setCheckResult({
+                            status: 'success',
+                            message: `✅ 安全確認済: 「${prescriptInput}」は患者 ${patientData.name} 様の登録アレルギー・禁忌マスタ、既往歴との間に併用禁忌はありません。`
+                        });
+                    }
+                }, 800);
+            };
+
+            const handleSearch = () => {
+                if (!searchQuery) return;
+                setSearchResult('ガイドラインを検索中...');
+                
+                setTimeout(() => {
+                    setSearchResult(`【MEDISIS RAG 検索：院内プロトコル整合結果】\n\n「${searchQuery}」について院内ガイドラインから該当プロトコルを自動整合しました。\n\n[対応基準プロトコル：病棟安全管理指針]\n1. 持参薬とアレルギーの抵触確認時は指導医または責任看護師とダブルチェックを行うこと。\n2. アレルギー反応出現時は、ただちに投与を中止し、1号バイタルコックピット緊急ボタンまたは内線にて当直医を招集すること。\n3. 患者情報については毎日の申し送り・アセスメントシートを通じ、Googleスプレッドシートカルテ等にただちにライブ反映させること。`);
+                }, 600);
+            };
+
+            // AIツール実行（専用画面用）
+            const runAiAssistant = (promptId, label) => {
+                if (!patientData) return;
+                setIsAiLoading(true);
+                setAiOutput('');
+                setTimeout(() => {
+                    let text = `【${label} - MEDISIS AI GENERATED DRAFT】\n\n`;
+                    if (promptId === 'PRM-005') {
+                        text += `S (Subjective):\n「最近また体がふらつく気がする。ごはんもあまり食べたくないのよね」との訴え。\n\nO (Objective):\n佐藤 花子様 (81歳女性、部屋番号 102)。既往に高血圧症、骨粗鬆症。歩行介助要(ふらつき有)。SpO2は97%、血圧は134/82、体温36.8度。軽度見当識障害。Ubie主訴サマリにて、夕方以降の見当識低下ならびに食欲低下傾向の記載あり。\n\nA (Assessment):\n既往の高血圧・ふらつきに伴う転倒リスク高。また食欲低下に伴い、軽度の脱水及び夕方の見当識低下が進行している可能性が示唆される。\n\nP (Plan):\n1. 巡視時、離床センサー動作確認と足元の環境整備（ふらつき転倒対策）。\n2. 食事・水分摂取状況の全量記録。夕方前の電解質および水分摂取補給促進。`;
+                    } else {
+                        text += `スプレッドシートの指示ルール「${promptId}」に基づき成形されました。\n\n患者名：${patientData.name}\n生年月日：${patientData.birthDate}\n\n主観・客観データの再構成および、院内ガイドラインに沿った医師・看護師引き継ぎドラフトです。電子カルテの作成補助および連絡ノートに貼り付けてご利用ください。\n\n※AIによるハルシネーション（もっともらしい嘘）の可能性があるため、必ず医師が内容の正確性を確認・修正してご利用ください。`;
+                    }
+                    setAiOutput(text);
+                    setIsAiLoading(false);
+                }, 1200);
+            };
+
+            return (
+                <div className="flex flex-col lg:flex-row min-h-screen">
+                    
+                    {/* 左側：固定サイドバーメニュー */}
+                    <aside className="w-full lg:w-[280px] xl:w-[300px] bg-slate-900 text-slate-300 flex flex-col shrink-0 lg:h-screen lg:sticky top-0 z-50">
+                        <div className="p-6 flex items-center border-b border-slate-800">
+                            <Bird size={32} className="text-sky-400 mr-3" />
+                            <div className="leading-tight">
+                                <h1 className="text-xl font-black italic tracking-tighter text-white">Corvus</h1>
+                                <p className="text-[10px] text-sky-400 font-bold tracking-widest uppercase">System Menu</p>
+                            </div>
+                        </div>
+                        
+                        <div className="flex-1 overflow-y-auto p-4 space-y-8 custom-scroll">
+                            
+                            {/* メインメニュー */}
+                            <div>
+                                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-3 pl-2">Main Menu</p>
+                                <div className="space-y-1">
+                                    <button onClick={() => handleViewChange('dashboard')} className={`menu-item ${currentView === 'dashboard' ? 'active' : ''}`}>
+                                        <Shield size={18} className="mr-3 shrink-0" /> 
+                                        <span className="font-bold text-sm">安全チェックダッシュボード</span>
+                                    </button>
+                                    <button onClick={() => handleViewChange('manual')} className={`menu-item ${currentView === 'manual' ? 'active' : ''}`}>
+                                        <Clipboard size={18} className="mr-3 shrink-0" /> 
+                                        <span className="font-bold text-sm">操作マニュアル</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* AIアシスタントメニュー */}
+                            <div>
+                                <p className="text-[10px] font-black text-sky-500 uppercase tracking-widest mb-3 pl-2 flex items-center">
+                                    <Sparkles size={14} className="mr-1.5"/> AI Assistants
+                                </p>
+                                <div className="space-y-1">
+                                    {AI_TOOLS.filter(t => t.status === 'active').map(tool => (
+                                        <button key={tool.id} onClick={() => handleViewChange(tool.id)} className={`menu-item ${currentView === tool.id ? 'active' : ''}`}>
+                                            <tool.icon size={18} className="mr-3 shrink-0" /> 
+                                            <div className="text-left flex-1 min-w-0">
+                                                <span className="font-bold text-sm block truncate">{tool.name}</span>
+                                                <span className={`text-[9px] font-black uppercase tracking-widest ${currentView === tool.id ? 'text-sky-100' : 'text-slate-500'}`}>{tool.id}</span>
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* 開発予定機能 */}
+                            <div className="opacity-60">
+                                <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-3 pl-2">Planned</p>
+                                <div className="space-y-1">
+                                    {AI_TOOLS.filter(t => t.status === 'planned').map(tool => (
+                                        <button key={tool.id} onClick={() => handleViewChange(tool.id)} className={`menu-item ${currentView === tool.id ? 'active' : ''}`}>
+                                            <tool.icon size={18} className="mr-3 shrink-0" /> 
+                                            <div className="text-left flex-1 min-w-0">
+                                                <span className="font-bold text-sm block truncate">{tool.name}</span>
+                                                <span className={`text-[9px] font-black uppercase tracking-widest ${currentView === tool.id ? 'text-sky-100' : 'text-slate-500'}`}>{tool.id}</span>
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {/* ハルシネーション警告 */}
+                        <div className="p-5 bg-slate-950 border-t border-slate-800 mt-auto shrink-0">
+                            <div className="flex items-start text-amber-500/80">
+                                <AlertCircle size={16} className="mr-2 mt-0.5 flex-shrink-0" />
+                                <p className="text-[10px] font-bold leading-relaxed">AIはハルシネーション（虚偽）を起こす可能性があります。必ず内容を確認してください。</p>
+                            </div>
+                        </div>
+                    </aside>
+
+                    {/* 右側：メインコンテンツエリア */}
+                    <div className="flex-1 flex flex-col min-w-0 bg-[#f8fafc]">
+                        
+                        {/* グローバルヘッダー */}
+                        <header className="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-4 sm:px-8 z-40 sticky top-0 shadow-sm col-span-3">
+                            <div className="flex items-center">
+                                <h2 className="font-black text-slate-800 text-lg flex items-center m-0">
+                                    {currentView === 'dashboard' ? <><Shield className="mr-2 text-sky-600 animate-pulse" size={24}/>安全チェックダッシュボード</> : 
+                                     currentView === 'manual' ? <><Clipboard className="mr-2 text-sky-600" size={24}/>操作マニュアル</> : 
+                                     <><Sparkles className="mr-2 text-blue-600" size={24}/>{AI_TOOLS.find(t=>t.id===currentView)?.name}</>}
+                                </h2>
+                            </div>
+                            
+                            <div className="flex items-center space-x-4">
+                                <div className="flex items-center bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                                    <UserIcon size={16} className="text-slate-400 ml-2" />
+                                    <input type="text" value={searchPatientId} onChange={(e) => setSearchPatientId(e.target.value)} onKeyDown={(e) => e.key==='Enter' && fetchPatient(searchPatientId)} className="bg-transparent border-none outline-none text-xs w-20 sm:w-28 px-2 py-1 font-black uppercase text-slate-700 placeholder-slate-400" placeholder="P-001~P-003" />
+                                    <button onClick={() => fetchPatient(searchPatientId)} className="bg-sky-700 hover:bg-sky-800 text-white px-4 py-1.5 rounded-lg text-[11px] font-black shadow-md transition-all active:scale-95 border-none cursor-pointer">読込</button>
+                                </div>
+                            </div>
+                        </header>
+
+                        {/* メインビューの描画 */}
+                        <main className="flex-1 p-4 sm:p-8 overflow-y-auto">
+                            {isLoadingPatient ? (
+                                <div className="py-32 flex flex-col items-center justify-center text-slate-400">
+                                    <Loader size={48} className="mb-4 text-sky-600" />
+                                    <span className="text-sm font-black uppercase tracking-[0.3em]">マスタ同期中...</span>
+                                </div>
+                            ) : patientError ? (
+                                <div className="py-12 bg-red-50 rounded-2xl border-2 border-red-200 text-red-700 text-center max-w-2xl mx-auto mt-10 shadow-inner">
+                                    <AlertCircle size={48} className="mx-auto mb-4 text-red-500" />
+                                    <p className="text-sm font-black uppercase tracking-widest mb-1 font-extrabold text-slate-800 shadow-none border-none">データ読込エラー</p>
+                                    <p className="text-sm font-bold opacity-80">{patientError}</p>
+                                </div>
+                            ) : (
+                                <>
+                                    {/* 1. 安全チェックダッシュボード */}
+                                    {currentView === 'dashboard' && (
+                                        <div className="max-w-6xl mx-auto space-y-8 animate-fade-in">
+                                            {/* 患者基本情報 */}
+                                            <section className="medical-card p-6 border-t-4 border-t-sky-700 relative overflow-hidden">
+                                                <div className="absolute top-0 right-0 p-8 opacity-[0.02] pointer-events-none"><UserIcon size={120} /></div>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
+                                                    <div className="space-y-6">
+                                                        <div className="border-l-4 border-l-sky-800 border-solid border-t-0 border-r-0 border-b-0 pl-5">
+                                                            <label className="text-[10px] text-slate-400 font-extrabold uppercase block mb-1 tracking-widest">患者氏名</label>
+                                                            <p className="text-3xl font-black text-slate-900 leading-none m-0">{patientData.name}</p>
+                                                            <p className="text-xs font-bold text-slate-400 mt-2 italic tracking-widest m-0">ID: {patientData.id}</p>
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-4">
+                                                            <div className="bg-slate-50 p-4 rounded-xl border border-solid border-slate-200"><label className="text-[10px] text-slate-400 font-black block mb-1 tracking-widest">生年月日</label><p className="font-black text-slate-700 text-base m-0">{patientData.birthDate}</p></div>
+                                                            <div className="bg-slate-50 p-4 rounded-xl border border-solid border-slate-200"><label className="text-[10px] text-slate-400 font-black block mb-1 flex items-center tracking-widest"><HistoryIcon size={12} className="mr-1 text-sky-600" />既往歴</label><p className={`font-black text-[13px] leading-snug m-0 ${patientData.pastHistory === 'なし' ? 'text-slate-300' : 'text-slate-850'}`}>{patientData.pastHistory}</p></div>
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-4">
+                                                        <label className="text-[10px] text-slate-400 font-black uppercase block border-b border-solid border-slate-100 pb-2 tracking-widest">安全管理ステータス</label>
+                                                        <div className="space-y-3">
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {patientData.allergies.length > 0 ? patientData.allergies.map((a, i) => <span key={i} className="bg-red-600 text-white px-4 py-2 rounded-lg text-xs font-black flex items-center shadow-sm"><AlertCircle size={14} className="mr-2" />禁忌: {a}</span>) : <span className="text-xs font-bold text-slate-400 italic px-4 py-2 bg-slate-100 rounded-lg">アレルギー報告なし</span>}
+                                                            </div>
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {patientData.currentMeds.length > 0 ? patientData.currentMeds.map((m, i) => <span key={i} className="bg-sky-800 text-white px-4 py-2 rounded-lg text-xs font-black flex items-center shadow-sm"><Shield size={14} className="mr-2" />常用薬: {m}</span>) : <span className="text-xs font-bold text-slate-400 italic px-4 py-2 bg-slate-100 rounded-lg">常用薬データなし</span>}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </section>
+
+                                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                                {/* Ubieサマリ */}
+                                                <section className="medical-card p-6 border-l-8 border-l-teal-600 bg-teal-50/10 flex flex-col border-solid border-t-0 border-r-0 border-b-0">
+                                                    <div className="flex items-center text-teal-900 font-black text-xs uppercase mb-5"><div className="p-2.5 bg-teal-100 rounded-xl text-teal-600 mr-3 shadow-inner"><Clipboard size={20} /></div>Ubie AI 問診レポート</div>
+                                                    <div className="space-y-4 flex-1">
+                                                        <div className="bg-white p-5 rounded-xl border border-solid border-teal-100 shadow-sm"><label className="text-[10px] text-teal-600 font-black uppercase block mb-1 tracking-widest">主訴</label><p className="text-base font-black text-slate-800 leading-tight m-0">{patientData.chiefComplaint}</p></div>
+                                                        <div className="bg-white p-5 rounded-xl border border-solid border-slate-200 shadow-sm flex-1"><label className="text-[10px] text-slate-400 font-black uppercase block mb-2 tracking-widest">AI 解析サマリ</label><div className="text-[13px] font-bold text-slate-600 leading-relaxed italic h-32 overflow-y-auto custom-scroll pr-2">"{patientData.ubieSummary}"</div></div>
+                                                    </div>
+                                                </section>
+
+                                                {/* 処方チェック */}
+                                                <section className="medical-card p-6 border-t-4 border-t-sky-900 bg-slate-50/50 flex flex-col">
+                                                    <div className="flex items-center mb-6"><div className="p-3 bg-sky-950 text-white rounded-xl mr-4 shadow-lg"><Shield size={24} /></div><div><h2 className="text-lg font-black text-slate-800 uppercase tracking-tighter m-0 bg-transparent border-none">処方安全チェック</h2><p className="text-[10px] text-slate-400 font-black uppercase mt-0.5 tracking-widest m-0">マスタ照合エンジン</p></div></div>
+                                                    <div className="flex gap-2 mb-6"><input type="text" value={prescriptInput} onChange={(e) => setPrescriptInput(e.target.value)} onKeyDown={(e) => e.key==='Enter' && handleCheck()} placeholder="佐藤様：ワーファリン錠 / バイアスピリン錠 等" className="medical-input flex-1 px-5 py-3 font-black text-sm shadow-inner" disabled={!patientData} /><button onClick={handleCheck} disabled={!patientData || !prescriptInput} className="bg-sky-900 hover:bg-black text-white font-black px-8 rounded-lg text-sm transition-all shadow-md active:scale-95 border-none cursor-pointer">実行</button></div>
+                                                    {checkResult && (
+                                                        <div className={`p-6 rounded-2xl border-2 border-solid animate-fade-in flex-1 ${checkResult.status === 'danger' ? 'bg-red-50 border-red-500 text-red-950 shadow-md' : 'bg-emerald-50 border-emerald-500 text-emerald-950'}`}>
+                                                            <div className="flex items-start">
+                                                                <div className="mr-4 mt-0.5">{checkResult.status === 'danger' ? <AlertCircle size={32} className="text-red-650" /> : <Shield size={32} className="text-emerald-600" />}</div>
+                                                                <div className="flex-1">
+                                                                    <h3 className="font-black text-base italic mb-2 m-0 bg-transparent border-none">{checkResult.status === 'danger' ? '⛔ 禁忌検出' : '✅ 安全確認'}</h3>
+                                                                    <p className="text-[13px] font-bold leading-snug opacity-90 mb-3 m-0 mt-2">{checkResult.message}</p>
+                                                                    {checkResult.alerts && <div className="space-y-1.5">{checkResult.alerts.map((a, i) => <div key={i} className="text-[11px] font-black bg-white/80 p-2.5 rounded-lg border border-solid border-slate-205"><span className="text-red-500 mr-2 text-sm">×</span>{a}</div>)}</div>}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </section>
+                                            </div>
+
+                                            {/* RAG検索 */}
+                                            <section className="medical-card p-8 bg-slate-900 text-white border-none shadow-xl relative overflow-hidden group">
+                                                <div className="absolute top-0 right-0 p-4 opacity-5 transform rotate-12 pointer-events-none"><Bird size={160} /></div>
+                                                <div className="flex items-center mb-6 pb-4 border-b border-solid border-slate-800 relative z-10"><div className="bg-teal-500 p-3 rounded-xl text-sky-950 shadow-md"><SearchIcon size={24} /></div><h2 className="ml-4 text-base font-black tracking-widest uppercase text-teal-400 m-0 bg-transparent border-none">院内プロトコル検索 (RAG)</h2></div>
+                                                <div className="flex flex-col sm:flex-row gap-4 relative z-10">
+                                                    <textarea value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSearch()} className="flex-1 bg-slate-800 border-2 border-solid border-slate-705 rounded-xl p-5 text-sm focus:border-teal-400 outline-none transition-all placeholder-slate-500 font-bold shadow-inner h-28 sm:h-auto custom-scroll text-slate-100" placeholder="例: アレルギー発作時の初期対応について..." />
+                                                    <button onClick={handleSearch} className="bg-teal-500 hover:bg-teal-400 text-sky-950 font-black px-12 py-4 sm:py-0 rounded-xl shadow-lg text-sm transition-all active:scale-[0.98] border-b-4 border-solid border-teal-600 border-t-0 border-x-0 cursor-pointer">検索実行</button>
+                                                </div>
+                                                {searchResult && <div className="mt-8 bg-black/40 p-6 rounded-2xl border border-solid border-slate-700 text-[13px] font-bold leading-relaxed text-sky-100 border-l-4 border-l-teal-500 whitespace-pre-wrap animate-fade-in shadow-inner max-h-72 overflow-y-auto custom-scroll">{searchResult}</div>}
+                                            </section>
+                                        </div>
+                                    )}
+
+                                    {/* 2. 各種AIツール専用画面 */}
+                                    {AI_TOOLS.find(t=>t.id===currentView) && (() => {
+                                        const tool = AI_TOOLS.find(t => t.id === currentView);
+                                        return (
+                                            <div className="max-w-4xl mx-auto animate-fade-in h-[calc(100vh-8rem)]">
+                                                <div className="medical-card p-8 sm:p-10 h-full flex flex-col relative overflow-hidden">
+                                                    <div className="absolute top-0 right-0 p-8 opacity-[0.02] pointer-events-none"><tool.icon size={280} /></div>
+                                                    
+                                                    {/* ツールヘッダー */}
+                                                    <div className="flex items-center mb-8 border-b border-solid border-slate-100 pb-6 relative z-10">
+                                                        <div className={`p-4 ${tool.bgColor} rounded-2xl ${tool.color} mr-6 shadow-inner`}><tool.icon size={40} /></div>
+                                                        <div>
+                                                            <h2 className="text-3xl font-black text-slate-800 tracking-tight mb-2 bg-transparent border-none m-0">{tool.name}</h2>
+                                                            <div className="flex flex-wrap items-center gap-3">
+                                                                <span className="text-[10px] font-black text-white bg-slate-800 px-3 py-1 rounded-md uppercase tracking-widest">{tool.id}</span>
+                                                                <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-md">対象: <span className="text-sky-700">{patientData.name} ({patientData.id})</span></span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    
+                                                    {tool.status === 'planned' ? (
+                                                        /* 開発中画面 */
+                                                        <div className="flex-1 flex flex-col items-center justify-center text-center p-10 bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
+                                                            <Activity size={64} className="text-slate-300 mb-6" />
+                                                            <h3 className="text-xl font-black text-slate-500 mb-2">この機能は現在開発中です</h3>
+                                                            <p className="text-sm font-bold text-slate-400">次期アップデートでの連携を予定しています。</p>
+                                                        </div>
+                                                    ) : (
+                                                        /* 稼働中ツール画面 */
+                                                        <div className="flex-1 flex flex-col relative z-10 min-h-0">
+                                                            <div className="mb-6 shrink-0">
+                                                                <button 
+                                                                    onClick={() => runAiAssistant(tool.id, tool.name)}
+                                                                    disabled={isAiLoading}
+                                                                    className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-2xl shadow-[0_4px_15px_rgba(37,99,235,0.3)] transition-all active:scale-[0.99] disabled:opacity-50 flex items-center justify-center text-lg border-b-4 border-solid border-blue-850 border-t-0 border-x-0 cursor-pointer"
+                                                                >
+                                                                    {isAiLoading ? <><Loader size={24} className="mr-3"/>AIで判定・作成中...</> : <><Sparkles size={24} className="mr-3"/>患者データからカルテドラフト生成を実行</>}
+                                                                </button>
+                                                            </div>
+                                                            
+                                                            <div className="flex-1 bg-slate-50 border-2 border-solid border-slate-200 rounded-3xl p-6 relative flex flex-col shadow-inner min-h-0">
+                                                                <label className="absolute -top-3 left-8 bg-white px-3 text-[10px] font-black text-slate-400 tracking-[0.2em] uppercase border border-solid border-slate-200 rounded-full">AI Output Result</label>
+                                                                {isAiLoading ? (
+                                                                    <div className="flex-1 flex flex-col items-center justify-center text-slate-400">
+                                                                        <Loader size={56} className="text-blue-500 mb-6" />
+                                                                        <p className="text-sm font-black tracking-widest uppercase">プロンプトを読み込み、生成しています...</p>
+                                                                    </div>
+                                                                ) : aiOutput ? (
+                                                                    <div className="flex-1 flex flex-col min-h-0 animate-fade-in">
+                                                                        <div className="flex-1 overflow-y-auto mb-4 custom-scroll pr-4">
+                                                                            <p className="text-[13px] font-bold text-slate-700 leading-loose whitespace-pre-wrap">{aiOutput}</p>
+                                                                        </div>
+                                                                        <button onClick={() => {navigator.clipboard.writeText(aiOutput); alert('クリップボードにコピーしました！');}} className="w-full bg-white hover:bg-sky-50 text-sky-700 py-3.5 rounded-xl font-black transition-all border-2 border-solid border-sky-200 shadow-sm flex items-center justify-center text-sm shrink-0 cursor-pointer">
+                                                                            <Clipboard size={18} className="mr-2" /> クリップボードにコピー
+                                                                        </button>
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="flex-1 flex flex-col items-center justify-center text-slate-400">
+                                                                        <Sparkles size={64} className="mb-6 text-slate-300" />
+                                                                        <p className="text-sm font-bold text-slate-500">上のボタンを押すと、MEDISIS専用RAG-AIがテキストを生成します。</p>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+
+                                    {/* 3. マニュアル画面 */}
+                                    {currentView === 'manual' && (
+                                        <div className="medical-card p-8 sm:p-12 animate-fade-in min-h-[85vh] relative overflow-hidden max-w-6xl mx-auto">
+                                            <div className="absolute top-0 right-0 p-10 opacity-[0.03] pointer-events-none transform -rotate-12"><Bird size={500} /></div>
+                                            <h2 className="text-4xl font-black mb-12 border-b-8 border-solid border-sky-100 pb-6 tracking-tighter flex items-center text-sky-900 italic bg-transparent border-t-0 border-x-0 m-0"><Clipboard className="mr-4 text-sky-700" size={40} />操作・設定マニュアル</h2>
+                                            
+                                            <div className="grid grid-cols-1 gap-12 relative z-10 mb-12 mt-6">
+                                                <div className="space-y-8">
+                                                    <div className="flex items-center space-x-4 mb-2 bg-sky-900 text-white p-4 rounded-2xl shadow-lg transform -rotate-1"><Shield size={28} /> <h3 className="text-xl font-black m-0 bg-transparent border-none">日常の使いかた</h3></div>
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                                        <div className="step-card"><div className="step-label">STEP 01</div><h4 className="font-black text-slate-800 text-lg mb-2">患者さんを画面に呼ぶ</h4><p className="guide-text text-sm">画面上部の <span className="ui-badge text-sky-700">患者ID（P-001~P-003）</span> 枠にIDを入力し、<span className="emphasis">「読込」</span> ボタンを押します。スプレッドシートカルテからアレルギー情報などが瞬時に同期ロードされます。</p></div>
+                                                        <div className="step-card"><div className="step-label">STEP 02</div><h4 className="font-black text-slate-800 text-lg mb-2">AIアシスタントを使う</h4><p className="guide-text text-sm">左側の <span className="ui-badge text-blue-600">メニュー</span> から機能を選びます。紹介状やSOAPのドラフト作成などをAIが瞬時に代理構成します。</p></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            
+                                            {/* 各AIツールの機能紹介 */}
+                                            <div className="space-y-8 mb-12">
+                                                <div className="flex items-center space-x-4 mb-2 bg-blue-600 text-white p-4 rounded-2xl shadow-lg transform rotate-1"><Sparkles size={28} /> <h3 className="text-xl font-black m-0 bg-transparent border-none">AI拡張アシスタント機能一覧</h3></div>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                    {AI_TOOLS.map(tool => (
+                                                        <div key={tool.id} className="bg-slate-50 p-5 rounded-2xl border border-solid border-slate-200">
+                                                            <div className="flex items-center mb-3">
+                                                                <div className={`p-2 ${tool.bgColor} ${tool.color} rounded-lg mr-3`}><tool.icon size={20} /></div>
+                                                                <h4 className="font-black text-slate-800 text-base m-0 bg-transparent border-none">{tool.name}</h4>
+                                                            </div>
+                                                            <p className="text-sm text-slate-600 mb-3">{tool.desc}</p>
+                                                            <div className="text-[10px] font-bold text-slate-400 bg-white inline-block px-2 py-1 rounded border border-solid border-slate-200">
+                                                                使用プロンプトID: {tool.id} {tool.status === 'planned' && '(開発予定)'}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                                <div className="p-4 bg-sky-50 rounded-xl border border-solid border-sky-100 text-sm font-medium text-sky-900 leading-relaxed font-bold">
+                                                    💡 <span className="font-bold text-sky-950">プロンプトの調整について:</span> これらのAIの「回答のルール」は、スプレッドシートの「Prompt_Master」タブの絶対ルールを書き換えることで、プログラムの知識がなくても現場主導で随時調整・アップデートが可能です。
+                                                </div>
+                                            </div>
+                                            
+                                            <div className="mt-16 p-8 bg-amber-50 rounded-3xl border-4 border-solid border-amber-300 border-dashed text-center shadow-inner relative z-10">
+                                                <AlertCircle size={48} className="mx-auto mb-4 text-amber-500" />
+                                                <p className="text-amber-950 font-black text-2xl mb-4 uppercase italic underline decoration-amber-300 decoration-4 underline-offset-8">最後は医師が判断してください</p>
+                                                <div className="bg-white/80 p-5 rounded-2xl text-left border border-solid border-amber-200 inline-block max-w-3xl">
+                                                    <p className="text-sm font-bold text-amber-900 leading-relaxed mb-2"><span className="text-red-650 font-black">【AIハルシネーションの注意】</span><br/>AI拡張ツールは、「もっともらしい嘘」を生成するリスクがあります。</p>
+                                                    <p className="text-sm font-bold text-amber-900 leading-relaxed">提示された情報は参考とし、医学的な正確性や最終的な判断は、必ず医師・専門スタッフがご自身で行ってください。</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </main>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

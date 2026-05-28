@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MEDISIS - タスク分配管理センター (Admin Hub)</title>
+  <!-- Fonts & Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@400;600;700;850&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  
+  <!-- 🌟 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              dark: '#0f766e',
+              light: '#14b8a6',
+              mint: '#30d158',
+              slate: '#f8fafc'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- 🌟 React & Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body {
+      margin: 0; padding: 0; min-height: 100vh; font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; background-color: #0b0f19; color: #f8fafc;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    .blur-glow-teal {
+      filter: blur(140px);
+      background: radial-gradient(circle, rgba(20,184,166,0.15) 0%, rgba(20,184,166,0) 70%);
+    }
+    .blur-glow-purple {
+      filter: blur(140px);
+      background: radial-gradient(circle, rgba(168,85,247,0.1) 0%, rgba(168,85,247,0) 70%);
+    }
+    .premium-card {
+      background: rgba(18, 25, 41, 0.7);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 24px;
+      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .premium-card:hover {
+      border-color: rgba(20, 184, 166, 0.25);
+      box-shadow: 0 10px 40px -10px rgba(20, 184, 166, 0.15);
+      transform: translateY(-2px);
+    }
+    .help-pulse {
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+      animation: pulse-red 1.8s infinite;
+    }
+    @keyframes pulse-red {
+      0% {
+        transform: scale(0.98);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5);
+      }
+      70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+      }
+      100% {
+        transform: scale(0.98);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+      }
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #14b8a6;
+    }
+  </style>
+</head>
+<body class="antialiased font-sans">
+
+  <!-- Background decorative glows -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div class="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] blur-glow-teal rounded-full"></div>
+    <div class="absolute bottom-[10%] right-[-10%] w-[50vw] h-[50vw] blur-glow-purple rounded-full"></div>
+  </div>
+
+  <div id="root" class="relative z-10 p-4 md:p-6 pb-20 max-w-[1600px] mx-auto min-h-screen flex flex-col justify-between"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // 初期タスクデータ
+    const INITIAL_TASKS = [
+      { id: 'T-01', time: '13:30', room: '102', patient: '佐藤 花子', type: '持参薬ダブルチェック & 服薬確認', staff: '木村 結衣', staffEmail: 'y.kimura@medisis.io', status: '完了', highRisk: 'なし' },
+      { id: 'T-02', time: '14:00', room: '105', patient: '鈴木 一郎', type: 'バルーンカテーテル洗浄 & 尿量点検', staff: '長谷川 拓真', staffEmail: 't.hasegawa@medisis.io', status: '完了', highRisk: 'なし' },
+      { id: 'T-03', time: '14:30', room: '201', patient: '田中 幸子', type: '吸入ステロイド薬の指示確認 & 呼吸音聴診', staff: '渡辺 舞', staffEmail: 'm.watanabe@medisis.io', status: '対応中', highRisk: '重要' },
+      { id: 'T-04', time: '15:00', room: '102', patient: '佐藤 花子', type: '皮下投薬 & 点滴ライン確保(ダブルチェック)', staff: '小林 優太', staffEmail: 'y.kobayashi@medisis.io', status: '未着手', highRisk: '警告' },
+      { id: 'T-05', time: '15:15', room: '105', patient: '鈴木 一郎', type: '血糖値測定 & 食前インスリン皮下注射', staff: '長谷川 拓真', staffEmail: 't.hasegawa@medisis.io', status: '未着手', highRisk: 'なし' },
+      { id: 'T-06', time: '15:30', room: '201', patient: '田中 幸子', type: 'バイタル室温測定 & リハビリ歩行付き添い', staff: '小林 優太', staffEmail: 'y.kobayashi@medisis.io', status: '未着手', highRisk: 'なし' },
+      { id: 'T-07', time: '16:00', room: '108', patient: '高橋 敏郎', type: '創傷処置、背棘部褥瘡アセスメント', staff: '木村 結衣', staffEmail: 'y.kimura@medisis.io', status: '未着手', highRisk: 'なし' }
+    ];
+
+    // 初期スタッフデータ
+    const INITIAL_STAFF = [
+      { name: '木村 結衣', role: '看護主任 (L5)', email: 'y.kimura@medisis.io', capacity: 0.8, avatar: 'Y', color: 'from-amber-400 to-orange-500' },
+      { name: '渡辺 舞', role: '看護医 (L4)', email: 'm.watanabe@medisis.io', capacity: 0.6, avatar: 'W', color: 'from-purple-500 to-indigo-600' },
+      { name: '長谷川 拓真', role: '准看護師 (L3)', email: 't.hasegawa@medisis.io', capacity: 0.9, avatar: 'H', color: 'from-sky-400 to-blue-600' },
+      { name: '小林 優太', role: '新人看護師 (L1)', email: 'y.kobayashi@medisis.io', capacity: 0.4, avatar: 'K', color: 'from-teal-400 to-emerald-500' }
+    ];
+
+    function App() {
+      const [tasks, setTasks] = useState(INITIAL_TASKS);
+      const [staffList, setStaffList] = useState(INITIAL_STAFF);
+      const [timeStr, setTimeStr] = useState('14:45');
+      const [selectedTask, setSelectedTask] = useState(null);
+      const [showAssignModal, setShowAssignModal] = useState(false);
+      const [alertLogs, setAlertLogs] = useState([
+        { id: 1, time: '14:30', msg: '田中 幸子様の緊急吸入タスクが「対応中」になりました。' },
+        { id: 2, time: '14:15', msg: '木村 結衣主任が「佐藤 花子様 102号室」の服薬完了を確認。' }
+      ]);
+
+      // タスクアサインを実行
+      const assignStaffToTask = (staff) => {
+        if (!selectedTask) return;
+        setTasks(prev => prev.map(t => {
+          if (t.id === selectedTask.id) {
+            return { ...t, staff: staff.name, staffEmail: staff.email };
+          }
+          return t;
+        }));
+        
+        // ログ追加
+        setAlertLogs(prev => [
+          { id: Date.now(), time: timeStr, msg: `タスク「${selectedTask.type}」の担当者を「${staff.name}」に変更しました。` },
+          ...prev
+        ]);
+        
+        setShowAssignModal(false);
+        setSelectedTask(null);
+      };
+
+      // タスクステータスをトグル
+      const cycleStatus = (id) => {
+        setTasks(prev => prev.map(t => {
+          if (t.id === id) {
+            const nextStatus = t.status === '未着手' ? '対応中' : t.status === '対応中' ? '完了' : '未着手';
+            
+            // ログ追加
+            setAlertLogs(currentLogs => [
+              { id: Date.now(), time: timeStr, msg: `「${t.patient}」様の${t.type}が「${nextStatus}」になりました。` },
+              ...currentLogs
+            ]);
+
+            return { ...t, status: nextStatus };
+          }
+          return t;
+        }));
+      };
+
+      // 新しい緊急HELPタスクのシミュレーション発生
+      const triggerEmergencyHelp = () => {
+        const rooms = ['102', '105', '201', '108', '204'];
+        const patients = ['佐藤 花子', '鈴木 一郎', '田中 幸子', '高橋 敏郎', '渡辺 健太'];
+        const randIdx = Math.floor(Math.random() * rooms.length);
+        
+        const newHelpTask = {
+          id: `T-${Date.now().toString().slice(-2)}`,
+          time: timeStr,
+          room: rooms[randIdx],
+          patient: patients[randIdx],
+          type: '【HELP要請】SpO2急低下への酸素投与 & 緊急コール',
+          staff: '未定',
+          staffEmail: '',
+          status: '未着手',
+          highRisk: '警告'
+        };
+
+        setTasks(prev => [newHelpTask, ...prev]);
+        setAlertLogs(currentLogs => [
+          { id: Date.now(), time: timeStr, msg: `🚨 警告: ${rooms[randIdx]}号室「${patients[randIdx]}様」から緊急応援(HELP)要請が発生しました。` },
+          ...currentLogs
+        ]);
+      };
+
+      // 全体進捗の計算
+      const totalTasks = tasks.length;
+      const completedTasks = tasks.filter(t => t.status === '完了').length;
+      const progressPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+      // 各スタッフ別のタスク進捗計算
+      const getStaffProgress = (name) => {
+        const staffTasks = tasks.filter(t => t.staff === name);
+        if (staffTasks.length === 0) return 100;
+        const done = staffTasks.filter(t => t.status === '完了').length;
+        return Math.round((done / staffTasks.length) * 100);
+      };
+
+      return (
+        <div class="flex-1 flex flex-col gap-6 animate-fade-in">
+          
+          {/* Header Area */}
+          <header class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-slate-900/40 border border-slate-800 p-6 rounded-3xl relative overflow-hidden shrink-0">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-450 to-teal-500 flex items-center justify-center text-white shadow-lg">
+                <i class="fa-solid fa-laptop-medical text-2xl"></i>
+              </div>
+              <div>
+                <h1 class="text-xl font-black text-slate-100 flex items-center gap-2">
+                  タスク分配管理センター (Admin Hub)
+                  <span class="text-[9px] font-black bg-teal-950 text-teal-400 border border-teal-800 px-2 py-0.5 rounded-full select-none tracking-wider text-xs">ステーション司令</span>
+                </h1>
+                <p class="text-xs text-slate-400 font-bold mt-1 leading-relaxed">
+                  ナースステーション用現場統括コックピット。全業務の進捗状況および突発的な応援要請（HELP）の統括割り当てをシームレスに行います。
+                </p>
+              </div>
+            </div>
+            
+            <div class="flex items-center gap-3 self-center">
+              <span class="bg-indigo-950/80 border border-indigo-800 text-indigo-300 font-mono text-xs font-bold px-3 py-1.5 rounded-xl">
+                <i class="fa-regular fa-clock mr-1 text-indigo-400"></i> システム現在：{timeStr}
+              </span>
+              <button 
+                onClick={triggerEmergencyHelp}
+                class="bg-gradient-to-r from-red-650 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-black text-xs px-4 py-2 rounded-xl transition cursor-pointer active:scale-95 flex items-center gap-1.5 shadow-md shadow-red-950/40"
+              >
+                <i class="fa-solid fa-triangle-exclamation text-[11px] animate-bounce"></i>
+                突発HELP発生シミューレート
+              </button>
+            </div>
+          </header>
+
+          {/* Core Dash Panels Grid */}
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            
+            {/* LEFT AREA: Realtime Progress Metrics & HELP Monitor */}
+            <div class="lg:col-span-5 flex flex-col gap-6">
+              
+              {/* Overall Progress Gauge */}
+              <div class="premium-card p-6">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+                  <h3 class="text-sm font-black text-slate-200 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-line text-teal-400"></i>
+                    本日の業務完遂進捗ゲージ
+                  </h3>
+                  <span class="text-[9px] text-teal-450 bg-teal-950 border border-teal-900 px-2 py-0.5 rounded font-black">
+                    REALTIME
+                  </span>
+                </div>
+
+                <div class="space-y-4">
+                  <div class="flex justify-between items-baseline">
+                    <span class="text-xs font-semibold text-slate-400">全タスク完遂率</span>
+                    <span class="text-3xl font-mono font-black text-teal-400">{progressPercent}%</span>
+                  </div>
+                  <div class="w-full bg-slate-950 rounded-full h-3 overflow-hidden border border-slate-800">
+                    <div 
+                      class="bg-gradient-to-r from-teal-500 to-emerald-400 h-3 rounded-full transition-all duration-500" 
+                      style={{ width: `${progressPercent}%` }}
+                    ></div>
+                  </div>
+                  <div class="flex justify-between text-[10px] text-slate-500 font-semibold font-mono">
+                    <span>未完了: {totalTasks - completedTasks}件</span>
+                    <span>完了済: {completedTasks} / {totalTasks} 件</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* HELP MONITOR: Red Alarm for Emergency requests */}
+              <div class="premium-card p-6 flex-1 flex flex-col justify-between">
+                <div>
+                  <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+                    <h3 class="text-sm font-black text-slate-200 flex items-center gap-2">
+                      <i class="fa-solid fa-bell text-red-500"></i>
+                      リアルタイム HELPアラート
+                    </h3>
+                    <span class="text-[9px] text-red-400 bg-red-955 border border-red-900/60 px-2 py-0.5 rounded font-bold animate-pulse">
+                      ALERT
+                    </span>
+                  </div>
+                  
+                  <div class="space-y-3 max-h-[280px] overflow-y-auto pr-1">
+                    {tasks.filter(t => t.highRisk === '警告').length === 0 ? (
+                      <div class="p-8 text-center bg-slate-900/30 rounded-2xl border border-dashed border-slate-800 text-slate-500">
+                        <i class="fa-regular fa-face-smile text-3xl mb-2 text-teal-500/20"></i>
+                        <p class="text-xs font-black">現在、応援要請(HELP)はありません。</p>
+                        <p class="text-[10px] text-slate-400 mt-1">平和な状態が保たれています。</p>
+                      </div>
+                    ) : (
+                      tasks.filter(t => t.highRisk === '警告').map(helpTask => (
+                        <div key={helpTask.id} class="p-4 bg-red-950/40 border border-red-900/50 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-3 help-pulse">
+                          <div class="space-y-1 flex-1">
+                            <div class="flex items-center gap-2">
+                              <span class="text-[10px] font-black bg-red-500 text-slate-950 px-1.5 py-0.5 rounded-md">
+                                HELP
+                              </span>
+                              <span class="text-xs font-black text-rose-300">
+                                {helpTask.room}号室 {helpTask.patient}様
+                              </span>
+                            </div>
+                            <p class="text-xs text-slate-200 font-bold">{helpTask.type}</p>
+                            <p class="text-[10px] text-rose-455 font-semibold">
+                              現在のアサイン: <span class="font-black text-rose-300">{helpTask.staff || '未定'}</span>
+                            </p>
+                          </div>
+                          <button 
+                            onClick={() => {
+                              setSelectedTask(helpTask);
+                              setShowAssignModal(true);
+                            }}
+                            class="bg-red-610 hover:bg-red-500 text-white font-extrabold text-[10px] px-3.5 py-1.5 rounded-xl transition cursor-pointer self-stretch md:self-auto text-center border-none shadow-sm"
+                          >
+                            応援要請を割当
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div class="mt-4 p-3.5 bg-sky-950/45 border border-sky-900/40 text-[10px] text-sky-305 font-bold rounded-2xl flex items-start gap-2.5">
+                  <i class="fa-solid fa-lightbulb text-sky-400 mt-0.5"></i>
+                  <span>
+                    <strong>ステーション司令ポイント：</strong> 業務進捗が80%以上のスタッフは、緊急HELPアサインに対して余力があると判定されます。アサイン画面でアバターが推奨表示されます。
+                  </span>
+                </div>
+              </div>
+
+            </div>
+
+            {/* RIGHT AREA: Staff Cards and Task Assignment Monitor */}
+            <div class="lg:col-span-7 flex flex-col gap-6">
+              
+              {/* Staff Workloads Overview */}
+              <div class="premium-card p-6">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+                  <h3 class="text-sm font-black text-slate-200 flex items-center gap-2">
+                    <i class="fa-solid fa-users text-teal-500"></i>
+                    本日病棟スタッフ稼働モニタ (応援余力)
+                  </h3>
+                  <span class="text-[9px] text-slate-400 font-bold font-mono">STAFF MONITOR</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {staffList.map((staff, idx) => {
+                    const prog = getStaffProgress(staff.name);
+                    const isBusy = prog < 60;
+                    return (
+                      <div key={idx} class="p-3 bg-slate-900/50 border border-slate-800/80 rounded-2xl flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                          <div class={`w-10 h-10 rounded-full bg-gradient-to-tr ${staff.color} text-slate-950 font-black flex items-center justify-center text-sm shadow-inner`}>
+                            {staff.avatar}
+                          </div>
+                          <div>
+                            <div class="text-xs font-black text-slate-200">{staff.name}</div>
+                            <div class="text-[9px] text-slate-450 font-bold mt-0.5">{staff.role}</div>
+                          </div>
+                        </div>
+
+                        <div class="text-right flex flex-col justify-end">
+                          <div class="text-[10px] font-bold text-slate-400">業務進捗: <span class="font-black text-slate-200">{prog}%</span></div>
+                          <div class="w-20 bg-slate-950 h-1.5 rounded-full overflow-hidden mt-1 border border-indigo-950">
+                            <div class={`h-full rounded-full ${prog === 100 ? 'bg-emerald-500' : 'bg-teal-550'}`} style={{ width: `${prog}%` }}></div>
+                          </div>
+                          <span class={`inline-block text-[8px] font-extrabold px-1.5 py-0.5 rounded mt-1.5 text-center ${
+                            prog >= 80 ? 'bg-emerald-950/80 border border-emerald-800 text-emerald-400' :
+                            'bg-slate-950 border border-slate-800 text-slate-400'
+                          }`}>
+                            {prog >= 80 ? '● 応援受入OK' : '当務対応中'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Realtime Task List Board */}
+              <div class="premium-card p-6 flex-1 flex flex-col">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-3">
+                  <h3 class="text-sm font-black text-slate-200 flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-sky-400"></i>
+                    本日の時間帯別割当タスク
+                  </h3>
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-450">
+                      <i class="fa-solid fa-circle text-[8px] text-teal-400"></i>
+                      1クリックでステータス変更可
+                    </span>
+                  </div>
+                </div>
+
+                <div class="overflow-y-auto max-h-[350px] space-y-2 pr-1 flex-1 leading-relaxed">
+                  {tasks.map((task) => {
+                    const statusColors = {
+                      '完了': 'bg-emerald-950/60 border-emerald-900/60 text-emerald-450',
+                      '対応中': 'bg-indigo-950/60 border-indigo-900/60 text-indigo-400',
+                      '未着手': 'bg-slate-900/60 border-slate-800/80 text-slate-350'
+                    };
+                    return (
+                      <div 
+                        key={task.id} 
+                        class={`p-3.5 rounded-2xl border border-solid hover:border-teal-500/20 transition duration-150 flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-slate-900/30 border-slate-800/60`}
+                      >
+                        <div class="space-y-1">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-mono text-xs font-bold text-slate-450">{task.time}</span>
+                            <span class="text-[10px] font-black bg-indigo-950 text-indigo-300 border border-indigo-800/60 px-1.5 py-0.5 rounded-md">
+                              {task.room}号室
+                            </span>
+                            <span class="text-xs font-black text-slate-200">{task.patient}様</span>
+                            {task.highRisk === '警告' && (
+                              <span class="text-[8px] font-black bg-red-950 text-red-400 border border-red-900 px-1 rounded animate-pulse">
+                                高リスク
+                              </span>
+                            )}
+                            {task.highRisk === '重要' && (
+                              <span class="text-[8px] font-black bg-amber-950 text-amber-400 border border-amber-900 px-1">
+                                介助指導
+                              </span>
+                            )}
+                          </div>
+                          <p class="text-xs font-bold text-slate-300 leading-normal">{task.type}</p>
+                          <p class="text-[10px] text-slate-450 font-bold">
+                            担当ナース: <span class="font-black text-slate-350">{task.staff || 'アサイン未設定'}</span>
+                          </p>
+                        </div>
+
+                        <div class="flex items-center gap-2 self-end sm:self-auto">
+                          <button 
+                            onClick={() => {
+                              setSelectedTask(task);
+                              setShowAssignModal(true);
+                            }}
+                            class="px-3 py-1.5 hover:bg-slate-850 border border-solid border-slate-800 rounded-xl text-[10px] text-slate-400 hover:text-white font-bold transition cursor-pointer"
+                          >
+                            <i class="fa-solid fa-user-plus mr-1"></i>
+                            アサイン
+                          </button>
+                          
+                          <button 
+                            onClick={() => cycleStatus(task.id)}
+                            class={`px-3 py-1.5 rounded-xl text-[10px] border border-solid font-black transition cursor-pointer active:scale-95 ${statusColors[task.status]}`}
+                          >
+                            {task.status === '完了' ? <i class="fa-solid fa-circle-check mr-1 text-emerald-450"></i> : null}
+                            {task.status}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+          {/* REALTIME SYSTEM ACTION LOGS (Bottom widget) */}
+          <div class="premium-card p-5 mt-6 border-slate-900 bg-slate-950/30">
+            <h4 class="text-xs font-black text-slate-400 mb-3 uppercase tracking-wider font-mono">
+              <i class="fa-solid fa-terminal text-teal-500 mr-2"></i>
+              MEDISIS Live Terminal Action Logs
+            </h4>
+            <div class="space-y-1.5 max-h-[120px] overflow-y-auto pr-2 font-mono text-[10px] text-slate-350">
+              {alertLogs.map((log) => (
+                <div key={log.id} class="flex items-center gap-3 py-1 border-b border-slate-900/50">
+                  <span class="text-indigo-400 font-bold flex-shrink-0">[{log.time}]</span>
+                  <span class="text-slate-200">{log.msg}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* ASSIGNMENT MODAL POPUP */}
+          {showAssignModal && selectedTask && (
+            <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex justify-center items-center p-4">
+              <div class="bg-[#0e1626] rounded-[32px] border border-slate-800/90 w-full max-w-md p-6 shadow-2xl space-y-6">
+                
+                <div class="text-center">
+                  <span class="text-[9px] font-black bg-teal-950 text-teal-400 border border-teal-800 px-2.5 py-0.5 rounded-full select-none tracking-wider uppercase">
+                    STAFF ASSIGNMENT
+                  </span>
+                  <h3 class="text-base text-slate-200 font-black mt-2 leading-relaxed">
+                    タスク担当ナースのアサイン
+                  </h3>
+                  <div class="mt-2 text-xs bg-slate-900 p-3 rounded-2xl border border-slate-850 border-solid text-left">
+                    <div class="text-[10px] text-slate-500 font-bold mb-1">対象タスク:</div>
+                    <div class="font-extrabold text-slate-300">
+                      [{selectedTask.room}号室] - {selectedTask.patient}様
+                    </div>
+                    <div class="text-slate-400 text-[11px] font-semibold mt-1">
+                      {selectedTask.type}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">
+                    推奨病棟ナース（余力順）
+                  </p>
+                  <div class="space-y-2 max-h-[220px] overflow-y-auto">
+                    {staffList.map((staff, idx) => {
+                      const prog = getStaffProgress(staff.name);
+                      const isRecommended = prog >= 80;
+                      return (
+                        <div 
+                          key={idx}
+                          onClick={() => assignStaffToTask(staff)}
+                          class="p-3 bg-slate-900/60 border border-slate-800 hover:border-teal-500 rounded-2xl flex items-center justify-between cursor-pointer transition select-none"
+                        >
+                          <div class="flex items-center gap-3">
+                            <div class={`w-8 h-8 rounded-full bg-gradient-to-tr ${staff.color} text-slate-950 font-black flex items-center justify-center text-xs shadow-inner`}>
+                              {staff.avatar}
+                            </div>
+                            <div>
+                              <div class="text-xs font-black text-slate-200 flex items-center gap-1.5">
+                                {staff.name}
+                                {isRecommended && (
+                                  <span class="text-[8px] bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 rounded-md">
+                                    余裕あり
+                                  </span>
+                                )}
+                              </div>
+                              <p class="text-[9px] text-slate-450 font-semibold">{staff.role}</p>
+                            </div>
+                          </div>
+                          
+                          <div class="text-right">
+                            <span class="text-xs font-bold text-slate-300 font-mono">
+                              完了: {prog}%
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div class="flex gap-3">
+                  <button 
+                    onClick={() => {
+                      setShowAssignModal(false);
+                      setSelectedTask(null);
+                    }}
+                    class="flex-1 py-3 bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer border-none"
+                  >
+                    キャンセル
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

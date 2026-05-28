@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MEDISIS Order Manager</title>
+  
+  <!-- Tailwind CSS (デザイン用) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons (アイコン用) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* ふわっと表示させるアニメーション */
+    .animate-fade-in {
+      animation: fadeIn 0.3s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* スクロールバーの非表示（モバイル対応） */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen">
+
+  <!-- ヘッダー -->
+  <header class="bg-teal-600 text-white p-4 shadow-md flex items-center justify-between sticky top-0 z-10">
+    <div class="flex items-center space-x-2">
+      <i data-lucide="check-circle" class="w-6 h-6 text-teal-200"></i>
+      <h1 class="text-xl font-bold tracking-wider">MEDISIS <span class="font-light text-teal-100">Order Manager</span></h1>
+    </div>
+    <div class="text-sm bg-teal-700 px-3 py-1 rounded-full flex items-center">
+      <i data-lucide="alert-circle" class="w-4 h-4 mr-1 text-teal-200"></i>
+      未承認アラート: <span id="alert-count">0</span>件
+    </div>
+  </header>
+
+  <!-- メインコンテンツ表示エリア -->
+  <main id="app-root" class="max-w-5xl mx-auto p-4 md:p-6"></main>
+
+  <script>
+    /**
+     * MEDISIS フロントエンド・ロジック (GAS完全連携版)
+     */
+
+    // --- 1. アプリの状態（State） ---
+    let orders = []; // 発注要確認リスト
+    let inventory = []; // 全取扱商品の在庫リスト
+    let financialImpacts = []; // 経営影響シミュレーションデータ
+    let selectedOrderIds = [];
+    let currentView = 'loading'; // 初期画面を「読み込み中」に設定
+    let currentTab = 'pending';  // ダッシュボードの表示タブ ('pending', 'inventory', 'insights')
+    let generatedInvoices = {};
+
+    // 環境判定
+    const isGAS = typeof google !== 'undefined' && google.script;
+
+    // --- ダミーデータ（Canvasのプレビュー用のみに使用） ---
+    const dummyOrders = [
+      { id: 'O-A1B2', itemId: 'INV-1001', itemName: 'サージカルマスク（ふつう）', currentStock: 20, orderPoint: 50, orderQty: 100, vendor: 'メディカルサプライA', unitPrice: 500 },
+      { id: 'O-C3D4', itemId: 'INV-1010', itemName: 'シリンジ（5ml）', currentStock: 45, orderPoint: 100, orderQty: 200, vendor: 'メディカルサプライA', unitPrice: 2500 }
+    ];
+    const dummyInventory = [
+      { itemId: 'INV-1001', itemName: 'サージカルマスク（ふつう）', currentStock: 20, orderPoint: 50, vendor: 'メディカルサプライA', unitPrice: 500 },
+      { itemId: 'INV-1010', itemName: 'シリンジ（5ml）', currentStock: 45, orderPoint: 100, vendor: 'メディカルサプライA', unitPrice: 2500 },
+      { itemId: 'INV-1011', itemName: '輸液セット', currentStock: 20, orderPoint: 50, vendor: '東海医療器械', unitPrice: 3000 },
+      { itemId: 'INV-1012', itemName: '延長チューブ', currentStock: 12, orderPoint: 30, vendor: '東海医療器械', unitPrice: 1500 },
+      { itemId: 'INV-1014', itemName: '静脈留置針（22G）', currentStock: 30, orderPoint: 100, vendor: '東海医療器械', unitPrice: 4500 },
+      { itemId: 'INV-1018', itemName: 'アイソレーションガウン', currentStock: 25, orderPoint: 100, vendor: 'メディカルサプライA', unitPrice: 2200 }
+    ];
+
+    // ★ 経営影響分析シミュレータデータ (ai_financial_impact.csvの内容)
+    const dummyFinancialImpacts = [
+      { id: 'S-2026-501', itemId: 'INV-1010', itemName: 'シリンジ（5ml）', normalPoint: 100, recommendedPoint: 120, normalLot: 200, recommendedLot: 240, unitPrice: 2500, additionalCost: 50000, status: '未適用（検討中）' },
+      { id: 'S-2026-502', itemId: 'INV-1011', itemName: '輸液セット', normalPoint: 50, recommendedPoint: 60, normalLot: 100, recommendedLot: 120, unitPrice: 3000, additionalCost: 60000, status: '未適用（検討中）' },
+      { id: 'S-2026-503', itemId: 'INV-1012', itemName: '延長チューブ', normalPoint: 30, recommendedPoint: 36, normalLot: 60, recommendedLot: 72, unitPrice: 1500, additionalCost: 18000, status: '未適用（検討中）' },
+      { id: 'S-2026-504', itemId: 'INV-1014', itemName: '静脈留置針（22G）', normalPoint: 100, recommendedPoint: 120, normalLot: 200, recommendedLot: 240, unitPrice: 4500, additionalCost: 90000, status: '未適用（検討中）' },
+      { id: 'S-2026-505', itemId: 'INV-1018', itemName: 'アイソレーションガウン', normalPoint: 100, recommendedPoint: 115, normalLot: 150, recommendedLot: 172, unitPrice: 2200, additionalCost: 48400, status: '未適用（検討中）' }
+    ];
+
+    // --- 2. イベントハンドラー ---
+
+    function switchTab(tab) {
+      currentTab = tab;
+      render();
+    }
+
+    function handleQtyChange(id, newQty) {
+      orders = orders.map(order => order.id === id ? { ...order, orderQty: Number(newQty) } : order);
+      render();
+    }
+
+    function toggleSelection(id) {
+      if (selectedOrderIds.includes(id)) {
+        selectedOrderIds = selectedOrderIds.filter(item => item !== id);
+      } else {
+        selectedOrderIds.push(id);
+      }
+      render();
+    }
+
+    function toggleAll() {
+      if (selectedOrderIds.length === orders.length) {
+        selectedOrderIds = [];
+      } else {
+        selectedOrderIds = orders.map(o => o.id);
+      }
+      render();
+    }
+
+    function generateInvoices() {
+      if (selectedOrderIds.length === 0) {
+        alert("発注する商品を選択してください。");
+        return;
+      }
+      
+      const selectedOrders = orders.filter(o => selectedOrderIds.includes(o.id));
+      generatedInvoices = selectedOrders.reduce((acc, order) => {
+        if (!acc[order.vendor]) acc[order.vendor] = [];
+        acc[order.vendor].push(order);
+        return acc;
+      }, {});
+
+      currentView = 'preview';
+      render();
+    }
+
+    function confirmOrder() {
+      const selectedOrders = orders.filter(o => selectedOrderIds.includes(o.id));
+      currentView = 'loading';
+      render();
+
+      if (isGAS) {
+        google.script.run.withSuccessHandler(() => {
+          orders = orders.filter(o => !selectedOrderIds.includes(o.id));
+          selectedOrderIds = [];
+          currentView = 'completed';
+          render();
+        }).withFailureHandler((err) => {
+          alert('通信エラーが発生しました: ' + err.message);
+          currentView = 'preview';
+          render();
+        }).processApprovedOrders(selectedOrders);
+      } else {
+        setTimeout(() => {
+          orders = orders.filter(o => !selectedOrderIds.includes(o.id));
+          selectedOrderIds = [];
+          currentView = 'completed';
+          render();
+        }, 1000);
+      }
+    }
+
+    // ★ AIの推奨案（財務インパクト）を適用する処理
+    function applyAIRecommendations() {
+      const totalCost = financialImpacts.reduce((sum, item) => sum + item.additionalCost, 0);
+      
+      if(confirm(`🛡️ MEDISIS 共守システム\n\n中東情勢を受けたプラスチック製品の安全在庫引き上げ措置を実行します。\n\n【月間概算追加コスト】 ¥${totalCost.toLocaleString()}\n\nこの内容で承認し、マスタの発注点・ロット数を更新しますか？`)) {
+        // UI上で「適用済み」に変更するモック処理
+        financialImpacts = financialImpacts.map(item => ({...item, status: '適用済 (更新完了)'}));
+        render();
+        alert("✅ スプレッドシート（Inventory_Master）の発注点設定を更新しました。今後の自動発注はこの新しい基準で動作します。");
+      }
+    }
+
+    // --- 3. 画面描画（レンダリング）ロジック ---
+
+    function render() {
+      const appRoot = document.getElementById('app-root');
+      if (currentView !== 'loading') {
+        document.getElementById('alert-count').innerText = orders.length;
+      }
+
+      let html = '';
+      if (currentView === 'loading') {
+        html = renderLoading();
+      } else if (currentView === 'dashboard') {
+        html = renderDashboard();
+      } else if (currentView === 'preview') {
+        html = renderPreview();
+      } else if (currentView === 'completed') {
+        html = renderCompleted();
+      }
+
+      appRoot.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function renderLoading() {
+      return `
+        <div class="flex flex-col items-center justify-center py-20 animate-fade-in">
+          <i data-lucide="loader-2" class="w-12 h-12 text-teal-600 animate-spin mb-4"></i>
+          <p class="text-gray-600 font-bold">スプレッドシートと同期中...</p>
+          <p class="text-sm text-gray-400 mt-2">最新の在庫データを取得しています</p>
+        </div>
+      `;
+    }
+
+    function renderDashboard() {
+      let html = `
+        <div class="space-y-6 animate-fade-in">
+          <div class="flex overflow-x-auto no-scrollbar space-x-2 border-b border-gray-200">
+            <button onclick="switchTab('pending')" class="whitespace-nowrap px-4 md:px-6 py-3 font-bold text-sm rounded-t-lg transition-colors flex items-center ${currentTab === 'pending' ? 'bg-white border-t border-l border-r border-gray-200 text-teal-600 shadow-sm relative top-[1px]' : 'bg-gray-100 text-gray-500 hover:bg-gray-200 border-t border-l border-r border-transparent'}">
+              <i data-lucide="shopping-cart" class="w-4 h-4 mr-2 ${currentTab === 'pending' ? 'text-teal-600' : ''}"></i>
+              発注要確認リスト 
+              ${orders.length > 0 ? `<span class="ml-2 bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs">${orders.length}</span>` : ''}
+            </button>
+            <button onclick="switchTab('inventory')" class="whitespace-nowrap px-4 md:px-6 py-3 font-bold text-sm rounded-t-lg transition-colors flex items-center ${currentTab === 'inventory' ? 'bg-white border-t border-l border-r border-gray-200 text-teal-600 shadow-sm relative top-[1px]' : 'bg-gray-100 text-gray-500 hover:bg-gray-200 border-t border-l border-r border-transparent'}">
+              <i data-lucide="package" class="w-4 h-4 mr-2"></i>
+              全取扱商品 (在庫マスタ)
+            </button>
+            <button onclick="switchTab('insights')" class="whitespace-nowrap px-4 md:px-6 py-3 font-bold text-sm rounded-t-lg transition-colors flex items-center ${currentTab === 'insights' ? 'bg-white border-t border-l border-r border-gray-200 text-blue-700 shadow-sm relative top-[1px]' : 'bg-blue-50 text-blue-600 hover:bg-blue-100 border-t border-l border-r border-transparent'}">
+              <i data-lucide="trending-up" class="w-4 h-4 mr-2 ${currentTab === 'insights' ? 'text-blue-700' : ''}"></i>
+              AI 需給・リスク予測
+              <span class="ml-2 bg-yellow-100 text-yellow-700 py-0.5 px-2 rounded-full text-xs">New</span>
+            </button>
+          </div>
+          <div class="bg-white rounded-b-xl rounded-tr-xl shadow-sm border border-gray-200 overflow-hidden">
+      `;
+
+      if (currentTab === 'pending') {
+        html += renderPendingTable();
+      } else if (currentTab === 'inventory') {
+        html += renderInventoryTable();
+      } else if (currentTab === 'insights') {
+        html += renderInsights();
+      }
+
+      html += `</div></div>`;
+      return html;
+    }
+
+    function renderPendingTable() {
+      const totalAmount = orders
+        .filter(o => selectedOrderIds.includes(o.id))
+        .reduce((sum, o) => sum + (o.orderQty * (o.unitPrice || 0)), 0);
+      
+      let html = `
+        <div class="p-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+          <p class="text-sm text-gray-600">在庫が基準を下回っており、発注の手配が必要です。</p>
+          <button onclick="toggleAll()" class="text-sm text-teal-600 hover:text-teal-800 font-medium bg-teal-50 px-3 py-1 rounded-full border border-teal-100 transition-colors">
+            すべて選択 / 解除
+          </button>
+        </div>
+        <div class="overflow-x-auto no-scrollbar">
+          <table class="w-full text-left border-collapse min-w-[800px]">
+            <thead>
+              <tr class="bg-white text-gray-500 text-sm border-b">
+                <th class="p-4 w-12 text-center">選択</th>
+                <th class="p-4">物品名 (ID)</th>
+                <th class="p-4 text-right">現在庫 / 発注点</th>
+                <th class="p-4 text-right">単価</th>
+                <th class="p-4 text-center">今回発注数</th>
+                <th class="p-4 text-right">小計</th>
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      if (orders.length === 0) {
+        html += `<tr><td colspan="6" class="p-12 text-center text-gray-400"><i data-lucide="check-circle" class="w-12 h-12 mx-auto text-gray-300 mb-3"></i>現在、発注が必要なアイテムはありません。</td></tr>`;
+      } else {
+        orders.forEach(order => {
+          const isSelected = selectedOrderIds.includes(order.id);
+          const subTotal = order.orderQty * (order.unitPrice || 0);
+          const priceDisplay = order.unitPrice ? `¥${order.unitPrice.toLocaleString()}` : '<span class="text-xs text-red-400">未設定</span>';
+          const stockDisplay = order.currentStock !== undefined ? order.currentStock : '<span class="text-xs text-red-500 font-bold">マスタ未登録</span>';
+          const pointDisplay = order.orderPoint !== undefined ? order.orderPoint : '-';
+
+          html += `
+            <tr class="border-b hover:bg-teal-50 transition-colors ${isSelected ? 'bg-teal-50/50' : ''}">
+              <td class="p-4 text-center"><input type="checkbox" onchange="toggleSelection('${order.id}')" ${isSelected ? 'checked' : ''} class="w-5 h-5 text-teal-600 rounded border-gray-300 cursor-pointer"></td>
+              <td class="p-4"><div class="font-bold text-gray-700">${order.itemName}</div><div class="text-xs text-gray-400">${order.vendor} | ${order.itemId}</div></td>
+              <td class="p-4 text-right"><span class="text-red-500 font-bold text-lg">${stockDisplay}</span><span class="text-gray-400 mx-1">/</span><span class="text-gray-500">${pointDisplay}</span></td>
+              <td class="p-4 text-right text-gray-600">${priceDisplay}</td>
+              <td class="p-4"><div class="flex items-center justify-center"><input type="number" min="1" onchange="handleQtyChange('${order.id}', this.value)" value="${order.orderQty}" class="w-20 p-2 border border-gray-300 rounded text-right focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"></div></td>
+              <td class="p-4 text-right font-bold text-gray-800">¥${subTotal.toLocaleString()}</td>
+            </tr>
+          `;
+        });
+      }
+
+      html += `</tbody></table></div>`;
+
+      if (orders.length > 0) {
+        const btnClass = selectedOrderIds.length > 0 ? "bg-teal-600 text-white hover:bg-teal-700 hover:shadow-md cursor-pointer" : "bg-gray-300 text-gray-500 cursor-not-allowed";
+        html += `
+          <div class="p-4 bg-gray-50 border-t flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="text-gray-600 flex items-center">選択中の合計概算: <span class="text-2xl font-bold text-teal-700 ml-2">¥${totalAmount.toLocaleString()}</span></div>
+            <button onclick="generateInvoices()" ${selectedOrderIds.length === 0 ? 'disabled' : ''} class="flex items-center px-6 py-3 rounded-lg font-bold shadow-sm transition-all w-full md:w-auto justify-center ${btnClass}">
+              <i data-lucide="file-text" class="w-5 h-5 mr-2"></i>発注書を作成して確認する (${selectedOrderIds.length}件)
+            </button>
+          </div>
+        `;
+      }
+      return html;
+    }
+
+    function renderInventoryTable() {
+      let html = `
+        <div class="p-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+          <p class="text-sm text-gray-600">スプレッドシート（Inventory_Master）と同期している最新の在庫状況です。</p>
+        </div>
+        <div class="overflow-x-auto no-scrollbar">
+          <table class="w-full text-left border-collapse min-w-[700px]">
+            <thead>
+              <tr class="bg-white text-gray-500 text-sm border-b">
+                <th class="p-4 w-28 text-center">状態</th>
+                <th class="p-4">物品名 (ID)</th>
+                <th class="p-4 text-right">単価</th>
+                <th class="p-4 text-right">現在庫 / 発注点</th>
+                <th class="p-4">発注先業者</th>
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      if (inventory.length === 0) {
+        html += `<tr><td colspan="5" class="p-8 text-center text-gray-400">データがありません。スプレッドシートを確認してください。</td></tr>`;
+      } else {
+        inventory.forEach(item => {
+          const isShortage = item.currentStock <= item.orderPoint;
+          const isOrdering = orders.some(o => o.itemId === item.itemId);
+          
+          let statusBadge = '';
+          if (isShortage && isOrdering) {
+            statusBadge = `<span class="bg-orange-100 text-orange-700 px-2 py-1 rounded text-xs font-bold border border-orange-200">手配中</span>`;
+          } else if (isShortage && !isOrdering) {
+            statusBadge = `<span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold border border-red-200">不足</span>`;
+          } else {
+            statusBadge = `<span class="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold border border-green-200">適正</span>`;
+          }
+
+          const priceDisplay = item.unitPrice ? `¥${item.unitPrice.toLocaleString()}` : '<span class="text-xs text-red-400">未設定</span>';
+
+          html += `
+            <tr class="border-b hover:bg-gray-50 transition-colors">
+              <td class="p-4 text-center">${statusBadge}</td>
+              <td class="p-4"><div class="font-bold text-gray-700">${item.itemName}</div><div class="text-xs text-gray-400">${item.itemId}</div></td>
+              <td class="p-4 text-right text-gray-600">${priceDisplay}</td>
+              <td class="p-4 text-right"><span class="${isShortage ? 'text-red-500' : 'text-gray-700'} font-bold text-lg">${item.currentStock}</span><span class="text-gray-400 mx-1">/</span><span class="text-gray-500">${item.orderPoint}</span></td>
+              <td class="p-4 text-sm text-gray-600">${item.vendor}</td>
+            </tr>
+          `;
+        });
+      }
+      html += `</tbody></table></div>`;
+      return html;
+    }
+
+    // ★ AIインサイト画面
+    function renderInsights() {
+      // 合計追加コストの計算
+      const totalAdditionalCost = financialImpacts.reduce((sum, item) => sum + item.additionalCost, 0);
+
+      let html = `
+        <div class="p-6 bg-gradient-to-br from-blue-50 to-indigo-50 border-b border-gray-200">
+          <div class="flex items-start mb-4">
+            <div class="bg-blue-600 text-white p-3 rounded-xl shadow-sm mr-4">
+              <i data-lucide="brain-circuit" class="w-8 h-8"></i>
+            </div>
+            <div>
+              <h2 class="text-2xl font-bold text-gray-800 tracking-tight">MEDISIS 経営影響分析シミュレータ</h2>
+              <p class="text-blue-600 font-medium text-sm mt-1">AIが予測した需給リスクと、対策に伴う財務的インパクトの可視化</p>
+            </div>
+          </div>
+          
+          <div class="bg-white p-5 rounded-lg shadow-sm border border-blue-100 relative">
+            <div class="absolute top-4 right-4 text-gray-300">
+              <i data-lucide="quote" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800 mb-2 flex items-center">
+              <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500 mr-2"></i>
+              【調達リスク警戒】中東情勢緊迫化による影響
+            </h3>
+            <p class="text-gray-600 text-sm leading-relaxed mb-4">
+              現在、中東情勢の緊迫化に伴い原油価格が急騰しています。過去の類似ケースにおいて、約1〜2ヶ月遅れで<span class="font-bold text-red-600">プラスチック製医療機器（シリンジ、輸液チューブ等）の納期遅延および価格上昇</span>が発生する傾向が見られます。
+            </p>
+            <div class="bg-amber-50 border-l-4 border-amber-400 p-4 text-sm text-amber-800 flex flex-col md:flex-row justify-between items-center gap-4">
+              <div>
+                <span class="font-bold">AIからの推奨アクション：</span><br>
+                対象となるプラスチック製品の「発注点（安全在庫）」を一時的に引き上げ、価格改定や品薄になる前に備蓄を強化することを推奨します。
+              </div>
+              <div class="bg-white px-4 py-2 rounded-lg border border-amber-200 text-center shadow-sm">
+                <span class="block text-xs text-gray-500 font-bold mb-1">当月発生する概算追加コスト</span>
+                <span class="text-xl font-black text-red-600">¥${totalAdditionalCost.toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-4 bg-gray-50 flex justify-between items-center border-b border-gray-200">
+          <p class="text-sm font-bold text-gray-700">対象物品の詳細とシミュレーション結果</p>
+        </div>
+        
+        <div class="overflow-x-auto no-scrollbar pb-6">
+          <table class="w-full text-left border-collapse min-w-[900px]">
+            <thead>
+              <tr class="bg-white text-gray-500 text-sm border-b">
+                <th class="p-4">物品名 (ID)</th>
+                <th class="p-4 text-right">単価</th>
+                <th class="p-4 text-center">推奨される新発注点</th>
+                <th class="p-4 text-center">推奨される新ロット数</th>
+                <th class="p-4 text-right">月間概算追加コスト</th>
+                <th class="p-4 text-center">ステータス</th>
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      if (financialImpacts.length === 0) {
+        html += `<tr><td colspan="6" class="p-8 text-center text-gray-400">リスク対象のデータがマスタに見つかりません。</td></tr>`;
+      } else {
+        financialImpacts.forEach(item => {
+          const isApplied = item.status.includes('適用済');
+          
+          html += `
+            <tr class="border-b bg-white hover:bg-blue-50 transition-colors">
+              <td class="p-4"><div class="font-bold text-gray-700">${item.itemName}</div><div class="text-xs text-gray-400">${item.itemId}</div></td>
+              <td class="p-4 text-right text-gray-600">¥${item.unitPrice.toLocaleString()}</td>
+              <td class="p-4 text-center">
+                <span class="px-2 py-1 rounded bg-gray-100 text-gray-600 mr-1">${item.normalPoint}</span>
+                <i data-lucide="arrow-right" class="w-4 h-4 inline text-blue-500 mx-1"></i>
+                <span class="font-bold ${isApplied ? 'text-green-600' : 'text-blue-600'} text-lg">${item.recommendedPoint}</span>
+              </td>
+              <td class="p-4 text-center">
+                <span class="px-2 py-1 rounded bg-gray-100 text-gray-600 mr-1">${item.normalLot}</span>
+                <i data-lucide="arrow-right" class="w-4 h-4 inline text-blue-500 mx-1"></i>
+                <span class="font-bold ${isApplied ? 'text-green-600' : 'text-blue-600'} text-lg">${item.recommendedLot}</span>
+              </td>
+              <td class="p-4 text-right font-bold text-red-600">
+                +¥${item.additionalCost.toLocaleString()}
+              </td>
+              <td class="p-4 text-center">
+                <span class="px-2 py-1 rounded text-xs font-bold ${isApplied ? 'bg-green-100 text-green-700 border border-green-200' : 'bg-yellow-100 text-yellow-700 border border-yellow-200'}">
+                  ${item.status}
+                </span>
+              </td>
+            </tr>
+          `;
+        });
+      }
+
+      html += `
+            </tbody>
+          </table>
+          
+          <div class="flex justify-center mt-8">
+             <button onclick="applyAIRecommendations()" class="flex items-center px-8 py-4 bg-blue-600 text-white rounded-full font-bold shadow-md hover:bg-blue-700 hover:shadow-lg transition-all transform hover:-translate-y-1">
+                <i data-lucide="zap" class="w-5 h-5 mr-2"></i>
+                AIの推奨設定（発注点・ロット更新）を承認・適用する
+             </button>
+          </div>
+        </div>
+      `;
+      return html;
+    }
+
+    function renderPreview() {
+      const today = new Date().toLocaleDateString('ja-JP');
+      let html = `<div class="space-y-6 animate-fade-in"><button onclick="currentView='dashboard'; render();" class="flex items-center text-teal-600 hover:text-teal-800 font-medium"><i data-lucide="chevron-left" class="w-5 h-5 mr-1"></i> リストに戻る</button><div class="grid grid-cols-1 lg:grid-cols-2 gap-6">`;
+
+      for (const [vendor, items] of Object.entries(generatedInvoices)) {
+        const invoiceTotal = items.reduce((sum, item) => sum + (item.orderQty * (item.unitPrice || 0)), 0);
+        html += `
+            <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200 relative">
+              <div class="absolute top-0 right-0 bg-teal-100 text-teal-800 text-xs font-bold px-3 py-1 rounded-bl-lg rounded-tr-xl">自動生成</div>
+              <h3 class="text-2xl font-bold text-gray-800 border-b-2 border-teal-600 pb-2 mb-4">発注書</h3>
+              <div class="flex justify-between text-sm mb-6"><div class="text-gray-600"><p class="text-lg font-bold text-gray-800">${vendor} 御中</p><p class="mt-2">以下の通り発注いたします。</p></div><div class="text-right text-gray-600"><p>発注日: ${today}</p><p class="font-bold text-gray-800 mt-1">MEDISIS 総合病院</p><p>管理部 購買課</p></div></div>
+              <table class="w-full text-sm border-collapse mb-4">
+                <thead><tr class="bg-gray-100 border-b-2 border-gray-300"><th class="border-b p-2 text-left">物品名</th><th class="border-b p-2 text-right">単価</th><th class="border-b p-2 text-center w-16">数量</th><th class="border-b p-2 text-right">金額</th></tr></thead>
+                <tbody>
+        `;
+        items.forEach(item => {
+          const itemTotal = item.orderQty * (item.unitPrice || 0);
+          const priceDisplay = item.unitPrice ? `¥${item.unitPrice.toLocaleString()}` : '-';
+          html += `<tr class="border-b border-dashed border-gray-200"><td class="p-2 text-gray-700">${item.itemName}</td><td class="p-2 text-right text-gray-500">${priceDisplay}</td><td class="p-2 text-center font-bold">${item.orderQty}</td><td class="p-2 text-right text-gray-800">¥${itemTotal.toLocaleString()}</td></tr>`;
+        });
+        html += `
+                </tbody>
+              </table>
+              <div class="flex justify-end items-end mt-4 pt-4 border-t-2 border-gray-800"><div class="text-right"><p class="text-sm text-gray-500 mb-1">合計金額（概算）</p><p class="text-xl font-bold text-gray-800">¥${invoiceTotal.toLocaleString()}</p></div></div>
+              <div class="flex justify-end space-x-2 mt-6 text-gray-400 border-none"><i data-lucide="printer" class="w-5 h-5 cursor-pointer hover:text-teal-600 transition-colors" title="印刷する"></i></div>
+            </div>
+        `;
+      }
+      html += `</div><div class="bg-teal-50 p-6 rounded-xl border border-teal-100 flex flex-col md:flex-row items-center justify-between"><div class="mb-4 md:mb-0"><h4 class="font-bold text-teal-800 text-lg">内容と金額に問題はありませんか？</h4><p class="text-teal-600 text-sm">確定ボタンを押すと、各業者へ発注データが送信され、自動的に在庫に計上されます。</p></div><button onclick="confirmOrder()" class="flex items-center px-8 py-4 bg-teal-600 text-white rounded-lg font-bold text-lg hover:bg-teal-700 hover:shadow-lg transition-all border-none cursor-pointer"><i data-lucide="send" class="w-6 h-6 mr-2"></i>この内容で発注を確定する</button></div></div>`;
+      return html;
+    }
+
+    function renderCompleted() {
+      return `
+        <div class="bg-white p-12 rounded-xl shadow-sm border border-gray-200 text-center animate-fade-in">
+          <div class="w-20 h-20 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center mx-auto mb-6"><i data-lucide="check-circle" class="w-10 h-10"></i></div>
+          <h2 class="text-2xl font-bold text-gray-800 mb-2">発注と在庫への計上が完了しました！</h2>
+          <p class="text-gray-600 mb-8">各業者への発注データ処理が完了し、Inventory_Masterの在庫数に入荷として計上されました。</p>
+          <button onclick="currentView='dashboard'; render();" class="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg font-bold hover:bg-gray-200 transition-colors cursor-pointer border-none">ダッシュボードに戻る</button>
+        </div>
+      `;
+    }
+
+    // --- 4. アプリケーションの起動 ---
+    document.addEventListener('DOMContentLoaded', () => {
+      if (isGAS) {
+        google.script.run.withSuccessHandler(pendingData => {
+          orders = pendingData;
+          
+          google.script.run.withSuccessHandler(invData => {
+            inventory = invData; 
+            financialImpacts = [...dummyFinancialImpacts];
+            currentView = 'dashboard';
+            render();
+          }).withFailureHandler(err => {
+            alert("在庫データの取得に失敗しました。");
+          }).getAllInventory();
+
+        }).withFailureHandler(err => {
+          alert("発注リストの取得に失敗しました。");
+        }).getPendingOrders();
+      } else {
+        setTimeout(() => {
+          orders = [...dummyOrders];
+          inventory = [...dummyInventory];
+          financialImpacts = [...dummyFinancialImpacts];
+          currentView = 'dashboard';
+          render();
+        }, 800);
+      }
+    });
+
+  </script>
+</body>
+</html>

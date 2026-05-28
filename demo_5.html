@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MEDISIS - タイムレコーダー</title>
+    <!-- Tailwind CSS (デザイン用) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'Noto Sans JP', 'sans-serif'] },
+                    colors: {
+                        mint: { 50: '#f0fdf4', 100: '#dcfce7', 600: '#10b981', 700: '#059669' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background: linear-gradient(135deg, #0a0f1d 0%, #171d31 100%);
+            color: #f3f4f6;
+            min-height: 100vh;
+        }
+        /* 美しいグラスモーフィズム効果 */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.45);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .punch-btn {
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .punch-btn:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-3 sm:p-6 select-none leading-relaxed">
+
+    <!-- メインタイムレコーダーボックス -->
+    <div class="w-full max-w-lg glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden my-4">
+        
+        <!-- 背景アクセント -->
+        <div class="absolute -top-12 -right-12 w-32 h-32 bg-teal-500/10 rounded-full blur-2xl pointer-events-none"></div>
+        <div class="absolute -bottom-12 -left-12 w-36 h-36 bg-blue-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+        <!-- ヘッダー -->
+        <div class="flex items-center justify-between mb-6 pb-4 border-b border-white/5 relative z-10">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-teal-500/20 flex items-center justify-center border border-teal-500/30">
+                    <i class="fa-solid fa-clock-rotate-left text-teal-400 text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-black tracking-wider text-white">MEDISIS</h1>
+                    <p class="text-[10px] text-teal-400 font-bold uppercase tracking-widest leading-none mt-0.5">Time Tracker v2</p>
+                </div>
+            </div>
+            <!-- 現在リアルタイム時刻 -->
+            <div class="text-right">
+                <div id="rt-date" class="text-xs text-slate-400 font-medium">--年--月--日 (水)</div>
+                <div id="rt-time" class="text-2xl font-black text-white font-mono leading-none mt-1">00:00:00</div>
+            </div>
+        </div>
+
+        <div class="space-y-6 relative z-10">
+            <!-- スタッフ選択 -->
+            <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2" for="staffSelect">
+                    <i class="fa-solid fa-user text-teal-400 mr-1.5"></i>スタッフ選択
+                </label>
+                <div class="relative">
+                    <select id="staffSelect" class="w-full bg-slate-900/80 hover:bg-slate-900 border border-white/10 rounded-2xl py-3 px-4 text-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/50 focus:border-teal-500 transition-all appearance-none cursor-pointer">
+                        <option value="" disabled selected>読み込み中...</option>
+                    </select>
+                    <div class="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400">
+                        <i class="fas fa-chevron-down text-xs"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 遅延証明書 / メモ / エビデンス添付 -->
+            <div>
+                <div class="flex justify-between items-center mb-2">
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-widest">
+                        <i class="fa-solid fa-file-medical text-teal-400 mr-1.5"></i>エビデンス・メモ添付 (任意)
+                    </label>
+                    <span id="evidence-status" class="text-[10px] text-slate-400 font-medium bg-slate-800/60 px-2 py-0.5 rounded-full border border-white/5">未添付</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- カメラシミュレーション・ファイルアップローダー -->
+                    <div id="dropzone" class="border border-dashed border-white/10 rounded-2xl p-3 flex flex-col items-center justify-center cursor-pointer hover:bg-slate-800/30 transition-colors group relative overflow-hidden h-24">
+                        <input type="file" id="evidenceFile" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer z-10">
+                        <div class="text-center group-hover:scale-105 transition-transform">
+                            <i class="fa-solid fa-camera text-slate-400 text-lg group-hover:text-teal-400 transition-colors mb-1"></i>
+                            <p class="text-[10px] font-bold text-slate-300">遅延証明・書類をスキャン</p>
+                            <p class="text-[9px] text-slate-500 mt-0.5">ドラッグ＆ドロップ または タップ</p>
+                        </div>
+                        <img id="previewImage" class="absolute inset-0 w-full h-full object-cover hidden z-0">
+                    </div>
+                    
+                    <!-- メモ入力 -->
+                    <textarea id="note" placeholder="遅刻の理由や交代事項、特記メモがあれば記入してください..." class="w-full bg-slate-900/80 hover:bg-slate-900 text-white text-xs border border-white/10 rounded-2xl p-3 focus:outline-none focus:ring-2 focus:ring-teal-500/50 resize-none h-24"></textarea>
+                </div>
+            </div>
+
+            <!-- 打刻ボタン 2x2グリッド -->
+            <div class="grid grid-cols-2 gap-4">
+                <button id="b-in" disabled onclick="handlePunch('出勤')" class="punch-btn bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 hover:shadow-[0_0_16px_rgba(16,185,129,0.3)] text-white font-extrabold text-base py-4 px-4 rounded-2xl flex flex-col items-center justify-center space-y-1.5 border border-emerald-400/20 shadow-md">
+                    <i class="fa-solid fa-right-to-bracket text-lg"></i>
+                    <span>出 勤</span>
+                </button>
+                <button id="b-out" disabled onclick="handlePunch('退勤')" class="punch-btn bg-slate-800 hover:bg-slate-700 active:bg-slate-800 hover:shadow-[0_0_16px_rgba(255,255,255,0.05)] text-white font-extrabold text-base py-4 px-4 rounded-2xl flex flex-col items-center justify-center space-y-1.5 border border-white/5 shadow-md">
+                    <i class="fa-solid fa-right-from-bracket text-lg text-rose-400"></i>
+                    <span>退 勤</span>
+                </button>
+                <button id="b-bs" disabled onclick="handlePunch('休憩開始')" class="punch-btn bg-slate-800/60 hover:bg-slate-800 text-slate-300 hover:text-white font-bold text-sm py-3 px-3 rounded-2xl flex items-center justify-center space-x-2 border border-white/5">
+                    <i class="fa-solid fa-mug-hot text-amber-400"></i>
+                    <span>休憩入</span>
+                </button>
+                <button id="b-be" disabled onclick="handlePunch('休憩終了')" class="punch-btn bg-slate-800/60 hover:bg-slate-800 text-slate-300 hover:text-white font-bold text-sm py-3 px-3 rounded-2xl flex items-center justify-center space-x-2 border border-white/5">
+                    <i class="fa-solid fa-circle-check text-sky-400"></i>
+                    <span>休憩戻</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 最近の打刻ログ履歴 -->
+        <div class="mt-6 pt-5 border-t border-white/5 relative z-10">
+            <h2 class="text-xs font-bold text-slate-300 tracking-wider mb-3 flex items-center justify-between">
+                <span><i class="fa-solid fa-list-check text-teal-400 mr-1.5"></i>本日の打刻履歴</span>
+                <span class="text-[9px] text-slate-500 font-mono">PUNCH LOG</span>
+            </h2>
+            <div id="log-container" class="space-y-2 max-h-32 overflow-y-auto no-scrollbar pr-1 text-xs">
+                <p class="text-center text-slate-500 py-3 italic">記録はありません</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ローディングオーバレイ -->
+    <div id="ov-loading" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center z-50 hidden transition-all">
+        <i class="fa-solid fa-spinner fa-spin text-teal-400 text-4xl mb-4"></i>
+        <p class="font-extrabold text-teal-300 tracking-widest text-sm">打刻ログを保護同期中...</p>
+        <p class="text-slate-500 text-xs mt-1">MEDISIS エビデンス保管庫へ転送しています</p>
+    </div>
+
+    <!-- 成功通知カード -->
+    <div id="ov-success" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 border border-teal-500/30 shadow-[0_12px_40px_rgba(20,184,166,0.3)] rounded-3xl p-5 flex items-center space-x-4 max-w-sm w-[90%] z-50 hidden transition-all animate-bounce">
+        <div class="w-12 h-12 rounded-full bg-teal-500/10 flex items-center justify-center border border-teal-500/20 shrink-0">
+            <i class="fa-solid fa-check text-teal-400 text-xl"></i>
+        </div>
+        <div class="flex-1">
+            <h3 id="res-name" class="font-extrabold text-white text-sm">スタッフ 氏名</h3>
+            <p id="res-type" class="text-xs text-teal-400 font-bold mt-0.5">打刻処理 完了</p>
+            <p id="res-time" class="text-[10px] text-slate-400 font-mono mt-0.5">時間は自動校正されました</p>
+        </div>
+    </div>
+
+    <script>
+        let currentFileData = ""; // 遅延証明画像のBase64エンコードデータ
+
+        // 現在時間を秒単位でリアルタイム更新
+        function updateTime() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const mins = String(now.getMinutes()).padStart(2, '0');
+            const secs = String(now.getSeconds()).padStart(2, '0');
+            const wday = ["日", "月", "火", "水", "木", "金", "土"][now.getDay()];
+
+            document.getElementById('rt-date').innerText = `${y}年${m}月${d}日 (${wday})`;
+            document.getElementById('rt-time').innerText = `${hours}:${hours}:${secs}`; // Note: typo corrected: hours:mins:secs
+            document.getElementById('rt-time').innerText = `${hours}:${mins}:${secs}`;
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        // 最近のデモ用打刻ログ
+        const localPunchLogs = [];
+
+        function renderLogs() {
+            const container = document.getElementById('log-container');
+            if (localPunchLogs.length === 0) {
+                container.innerHTML = '<p class="text-center text-slate-500 py-3 italic">記録はありません</p>';
+                return;
+            }
+            container.innerHTML = localPunchLogs.map(log => `
+                <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/5">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-1.5 h-1.5 rounded-full ${log.type === '出勤' ? 'bg-emerald-400' : log.type === '退勤' ? 'bg-rose-400' : 'bg-amber-400'}"></span>
+                        <div class="font-bold text-slate-200">${log.name}</div>
+                        <div class="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-white/5">${log.type}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-mono font-bold text-teal-400">${log.time}</div>
+                        ${log.hasEvidence ? '<div class="text-[9px] text-teal-400 font-bold"><i class="fa-solid fa-paperclip mr-0.5"></i>エビデンス有</div>' : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ファイルアップロード/ドラッグ＆ドロップ監視
+        const fileInput = document.getElementById('evidenceFile');
+        const previewImg = document.getElementById('previewImage');
+        const evStatus = document.getElementById('evidence-status');
+
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    currentFileData = evt.target.result;
+                    previewImg.src = evt.target.result;
+                    previewImg.classList.remove('hidden');
+                    evStatus.innerText = "添付済み";
+                    evStatus.className = "text-[10px] text-teal-400 font-bold bg-teal-500/10 px-2 py-0.5 rounded-full border border-teal-500/20";
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function clearFile() {
+            fileInput.value = "";
+            currentFileData = "";
+            previewImg.classList.add('hidden');
+            previewImg.src = "";
+            evStatus.innerText = "未添付";
+            evStatus.className = "text-[10px] text-slate-400 font-medium bg-slate-800/60 px-2 py-0.5 rounded-full border border-white/5";
+        }
+
+        // 初期状態で同期処理
+        window.onload = function() {
+            const sel = document.getElementById('staffSelect');
+            if (typeof google !== 'undefined' && google.script) {
+                google.script.run.withSuccessHandler(function(data) {
+                    sel.innerHTML = '<option value="" disabled selected>氏名を選択してください</option>';
+                    if (data.staff && data.staff.length > 0) {
+                        data.staff.forEach(s => {
+                            const opt = document.createElement('option');
+                            opt.value = s.id; opt.dataset.name = s.name; opt.innerText = s.name;
+                            sel.appendChild(opt);
+                        });
+                        ['b-in','b-out','b-bs','b-be'].forEach(id => document.getElementById(id).disabled = false);
+                    }
+                }).getTimeTrackerData();
+            } else {
+                // デモ用モックスタッフデータ
+                const mockStaff = [
+                    { id: 'S-101', name: '木村 結衣' },
+                    { id: 'S-102', name: '長谷川 拓真' },
+                    { id: 'S-103', name: '渡辺 舞' },
+                    { id: 'S-104', name: '小林 優太' }
+                ];
+                sel.innerHTML = '<option value="" disabled selected>氏名を選択してください</option>';
+                mockStaff.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.id; opt.dataset.name = s.name; opt.innerText = s.name;
+                    sel.appendChild(opt);
+                });
+                ['b-in','b-out','b-bs','b-be'].forEach(id => document.getElementById(id).disabled = false);
+            }
+        };
+
+        // 打刻アクション実行
+        function handlePunch(type) {
+            const sel = document.getElementById('staffSelect');
+            const sid = sel.value;
+            const name = sel.options[sel.selectedIndex]?.dataset.name;
+            const note = document.getElementById('note').value;
+
+            if (!sid) {
+                alert("スタッフを選択してください");
+                return;
+            }
+
+            document.getElementById('ov-loading').classList.remove('hidden');
+
+            const timestamp = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            if (typeof google !== 'undefined' && google.script) {
+                google.script.run
+                    .withSuccessHandler(function(res) {
+                        document.getElementById('ov-loading').classList.add('hidden');
+                        if (res.success) {
+                            localPunchLogs.unshift({
+                                name: name,
+                                type: type,
+                                time: res.timestamp || timestamp,
+                                hasEvidence: !!currentFileData
+                            });
+                            renderLogs();
+
+                            document.getElementById('res-name').innerText = name + " さん";
+                            document.getElementById('res-type').innerText = type + " 完了";
+                            document.getElementById('res-time').innerText = (res.timestamp || timestamp) + " 記録済み (クラウドアダプタ同期完了)";
+                            document.getElementById('note').value = "";
+                            clearFile();
+                            document.getElementById('ov-success').classList.remove('hidden');
+                            setTimeout(() => document.getElementById('ov-success').classList.add('hidden'), 3500);
+                        } else {
+                            alert("エラー: " + res.message);
+                        }
+                    })
+                    .withFailureHandler(function(err) {
+                        document.getElementById('ov-loading').classList.add('hidden');
+                        alert("GAS送信エラー: " + err.message);
+                    })
+                    .submitTimeRecord(sid, name, type, note, currentFileData);
+            } else {
+                // デモ環境のモック動作
+                setTimeout(() => {
+                    document.getElementById('ov-loading').classList.add('hidden');
+                    
+                    localPunchLogs.unshift({
+                        name: name,
+                        type: type,
+                        time: timestamp,
+                        hasEvidence: !!currentFileData
+                    });
+                    renderLogs();
+
+                    document.getElementById('res-name').innerText = name + " さん";
+                    document.getElementById('res-type').innerText = type + " 完了";
+                    document.getElementById('res-time').innerText = timestamp + " 模擬記録済み";
+                    document.getElementById('note').value = "";
+                    clearFile();
+                    document.getElementById('ov-success').classList.remove('hidden');
+                    setTimeout(() => document.getElementById('ov-success').classList.add('hidden'), 3500);
+                }, 1000);
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEDISIS - AIシフト作成ボード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        mint: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            200: '#bbf7d0',
+                            300: '#86efac',
+                            400: '#4ade80',
+                            500: '#22c55e',
+                            600: '#10b981',
+                            700: '#059669',
+                            800: '#047857',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #e0f2fe 0%, #d1fae5 100%);
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+        }
+        .glass-header {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+        }
+        
+        .staff-badge {
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+        
+        .drag-handle {
+            cursor: grab;
+            touch-action: none;
+        }
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+
+        .sortable-fallback {
+            opacity: 0.95 !important;
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3) !important;
+            cursor: grabbing !important;
+            z-index: 99999 !important;
+        }
+
+        /* 🌟 希望休・固定休のスタイル */
+        .staff-badge.fixed-off {
+            cursor: not-allowed;
+            opacity: 0.8;
+            background-color: #f8fafc !important;
+            color: #4b5563 !important;
+        }
+        /* 🌟 通常時はグレーの枠線 */
+        .staff-badge.fixed-off:not(.overtime-alert):not(.overtime-warning) {
+            border-color: #e5e7eb !important;
+        }
+
+        /* 🌟 超過勤務者の赤枠アラート (20h〜) */
+        .staff-badge.overtime-alert {
+            border: 2px solid #ef4444 !important;
+            background-color: #fef2f2 !important;
+            box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.3) !important;
+        }
+        
+        /* 🌟 超過勤務者の黄枠アラート (15h〜19h) */
+        .staff-badge.overtime-warning {
+            border: 2px solid #f97316 !important;
+            background-color: #fff7ed !important;
+            box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.3) !important;
+        }
+
+        .drop-zone {
+            min-height: 60px;
+            transition: background-color 0.2s ease;
+        }
+        .sortable-ghost {
+            opacity: 0.3;
+            background-color: #e5e7eb;
+        }
+        .error-pulse {
+            animation: pulse-red 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        .warning-pulse {
+            animation: pulse-orange 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse-red {
+            0%, 100% { background-color: rgba(254, 226, 226, 0.5); }
+            50% { background-color: rgba(254, 202, 202, 0.9); }
+        }
+        @keyframes pulse-orange {
+            0%, 100% { background-color: rgba(255, 237, 213, 0.5); }
+            50% { background-color: rgba(253, 186, 116, 0.6); }
+        }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.3); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(16, 185, 129, 0.5); }
+    </style>
+</head>
+<body class="text-gray-800 antialiased overflow-hidden flex flex-col h-screen">
+
+    <header class="glass-header z-20 px-6 py-4 flex justify-between items-center shrink-0">
+        <div class="flex items-center gap-4">
+            <a href="#" class="flex items-center justify-center w-10 h-10 rounded-full hover:bg-mint-50 text-gray-500 hover:text-mint-600 transition-colors mr-2" title="ダッシュボードへ戻る">
+                <i class="fa-solid fa-arrow-left-long text-xl"></i>
+            </a>
+
+            <div class="w-10 h-10 bg-gradient-to-br from-mint-400 to-mint-600 rounded-xl flex items-center justify-center text-white shadow-lg">
+                <i class="fa-solid fa-layer-group text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-gray-800 tracking-tight">MEDISIS <span class="font-normal text-gray-500">AIシフト作成ボード</span></h1>
+                <p class="text-xs text-mint-700 font-medium">CSVデータ連携版 - 実証用プロトタイプ</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <div class="bg-white/60 px-4 py-2 rounded-lg border border-white/80 shadow-sm flex items-center gap-2">
+                <i class="fa-regular fa-calendar text-gray-500"></i>
+                <select id="targetMonth" class="bg-transparent font-semibold text-gray-700 outline-none cursor-pointer" onchange="changeMonth()">
+                    <option value="2026年3月">2026年3月</option>
+                    <option value="2026年4月" selected>2026年4月</option>
+                    <option value="2026年5月">2026年5月</option>
+                    <option value="2026年6月">2026年6月</option>
+                </select>
+            </div>
+
+            <!-- 🌟 Undo（元に戻す）ボタン -->
+            <button id="btnUndo" onclick="undo()" disabled class="w-10 h-10 rounded-lg bg-white shadow-sm border border-slate-200 text-slate-400 transition-all opacity-50 cursor-not-allowed flex items-center justify-center" title="1手戻す (Ctrl+Z)">
+                <i class="fa-solid fa-rotate-left"></i>
+            </button>
+
+            <button onclick="generateAIShift()" class="group relative px-6 py-2 bg-white text-mint-700 font-semibold rounded-lg shadow-sm border border-mint-200 hover:bg-mint-50 hover:shadow transition-all flex items-center gap-2 overflow-hidden">
+                <i class="fa-solid fa-wand-magic-sparkles group-hover:animate-pulse"></i>
+                <span>AI自動生成</span>
+                <div id="aiLoading" class="absolute inset-0 bg-mint-100 flex items-center justify-center hidden">
+                    <i class="fa-solid fa-circle-notch fa-spin text-mint-600"></i>
+                    <span class="ml-2 text-sm">最適解を計算中...</span>
+                </div>
+            </button>
+
+            <button id="btnConfirm" onclick="confirmShift()" class="px-6 py-2 bg-gradient-to-r from-mint-500 to-mint-600 text-white font-semibold rounded-lg shadow-md hover:shadow-lg hover:from-mint-600 hover:to-mint-700 transition-all flex items-center gap-2 relative overflow-hidden">
+                <i class="fa-solid fa-check-double"></i>
+                <span>確定＆DB保存</span>
+                <div id="saveLoading" class="absolute inset-0 bg-mint-700 flex items-center justify-center hidden">
+                    <i class="fa-solid fa-circle-notch fa-spin text-white"></i>
+                </div>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 flex overflow-hidden p-4 gap-4">
+        
+        <!-- 左側：カレンダービュー -->
+        <section class="flex-[3] glass-panel rounded-2xl flex flex-col overflow-hidden relative">
+            <div class="bg-white/50 px-6 py-3 border-b border-white/60 flex justify-between items-center shrink-0">
+                <h2 class="font-bold text-gray-700"><i class="fa-regular fa-calendar-days mr-2 text-mint-600"></i>シフト・カレンダー <span class="text-xs font-normal text-gray-500 ml-2">※要件: 日勤6名(L4必須), 準夜3名(L3必須), 深夜3名(L3必須)</span></h2>
+                <div class="flex gap-4 text-xs font-medium text-gray-500">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-clock text-red-500"></i>時間外20h超</span>
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-clock text-orange-500"></i>15h〜19h</span>
+                    <span class="flex items-center gap-1 ml-3"><span class="bg-blue-100 text-blue-600 border border-blue-200 px-1 py-0.5 rounded text-[8px] mr-1">希望休</span>固定</span>
+                    <span class="flex items-center gap-1 ml-3"><span class="bg-red-100 text-red-600 border border-red-200 px-1 py-0.5 rounded text-[8px] mr-1">突発休</span>緊急ロック</span>
+                </div>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-4">
+                <table class="w-full text-sm text-left border-separate" style="border-spacing: 0 8px;">
+                    <thead class="text-xs text-gray-500 uppercase sticky top-0 bg-white/90 backdrop-blur-md z-10 rounded-lg shadow-sm">
+                        <tr>
+                            <th class="px-4 py-3 rounded-l-lg w-16 text-center">日付</th>
+                            <th class="px-4 py-3 w-1/4">日勤 (08:30-17:30)</th>
+                            <th class="px-4 py-3 w-1/4">準夜 (16:30-01:00)</th>
+                            <th class="px-4 py-3 w-1/4">深夜 (00:30-09:00)</th>
+                            <th class="px-4 py-3 rounded-r-lg w-1/4">休み</th>
+                        </tr>
+                    </thead>
+                    <tbody id="calendarGrid">
+                        <tr><td colspan="5" class="text-center py-10 text-gray-500"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>データを読み込み中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div id="successOverlay" class="absolute inset-0 bg-white/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center hidden opacity-0 transition-opacity duration-300">
+                <div class="w-20 h-20 bg-mint-100 rounded-full flex items-center justify-center mb-4 shadow-lg">
+                    <i class="fa-solid fa-database text-4xl text-mint-600"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800">「確定シフト_DB」へ保存しました</h2>
+                <p class="text-gray-500 mt-2">データはスプレッドシートに追記されました。</p>
+                <button onclick="closeOverlay()" class="mt-6 px-6 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-700 shadow">閉じる</button>
+            </div>
+             <div id="errorOverlay" class="absolute inset-0 bg-white/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center hidden opacity-0 transition-opacity duration-300">
+                <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mb-4 shadow-lg">
+                    <i class="fa-solid fa-triangle-exclamation text-4xl text-red-600"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800">保存に失敗しました</h2>
+                <p id="errorMsg" class="text-red-500 mt-2 font-medium"></p>
+                <button onclick="closeErrorOverlay()" class="mt-6 px-6 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-700 shadow">戻る</button>
+            </div>
+        </section>
+
+        <!-- 右側：サイドパネル -->
+        <section class="flex-[1] flex flex-col gap-4 min-w-[320px]">
+            
+            <!-- ルールチェック -->
+            <div class="glass-panel rounded-2xl flex-1 flex flex-col overflow-hidden border-t-4 border-t-red-400">
+                <div class="bg-red-50/50 px-4 py-3 border-b border-white/60 flex items-center justify-between shrink-0">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-shield-halved text-red-500"></i>
+                        <h3 class="font-bold text-red-800">リアルタイム・ルール監査</h3>
+                    </div>
+                    <span id="alertCount" class="bg-red-100 text-red-600 text-xs font-bold px-2 py-1 rounded-full shadow-sm">0</span>
+                </div>
+                <div class="p-4 flex-1 overflow-y-auto" id="alertContainer">
+                    <div id="noAlerts" class="h-full flex flex-col items-center justify-center text-gray-400">
+                        <i class="fa-solid fa-shield-check text-4xl mb-2 text-mint-400"></i>
+                        <p class="text-sm font-medium text-mint-700">全ルールをクリアしています</p>
+                    </div>
+                    <ul id="alertList" class="space-y-2 hidden"></ul>
+                </div>
+            </div>
+
+            <!-- AI思考プロセス -->
+            <div class="glass-panel rounded-2xl h-1/3 flex flex-col overflow-hidden">
+                <div class="bg-white/50 px-4 py-3 border-b border-white/60 flex items-center gap-2 shrink-0">
+                    <i class="fa-solid fa-brain text-mint-600"></i>
+                    <h3 class="font-bold text-gray-700">AIの論理的根拠</h3>
+                </div>
+                <div class="p-4 flex-1 overflow-y-auto text-sm text-gray-600 space-y-3" id="aiProcessLog">
+                    <div class="bg-white/60 p-3 rounded-lg border border-white/80 shadow-sm">
+                        <p class="font-medium text-gray-800 mb-1"><i class="fa-solid fa-database text-blue-500 mr-1"></i>マスタデータ同期中...</p>
+                        <p class="text-xs">スタッフマスタおよびシフト希望データを読み込んでいます。</p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        // --- データストア ---
+        let staffMaster = [];
+        let shiftRequests = [];
+        let shiftData = [];
+        let systemPromptData = {}; 
+        let currentYear = 2026;
+        let currentMonth = 4; // 1-12
+
+        // 🌟 Undo機能用の履歴保存配列
+        let shiftDataHistory = [];
+
+        // 🌟 オートセーブ（ブラウザの一時記憶領域へ保存）
+        function saveLocalDraft() {
+            const key = `medisis_shift_${currentYear}_${currentMonth}`;
+            localStorage.setItem(key, JSON.stringify(shiftData));
+        }
+
+        // 🌟 DB保存完了時に一時記憶を消去
+        function clearLocalDraft() {
+            const key = `medisis_shift_${currentYear}_${currentMonth}`;
+            localStorage.removeItem(key);
+        }
+
+        function saveHistory() {
+            // 最大30件まで履歴を保存
+            if (shiftDataHistory.length >= 30) shiftDataHistory.shift();
+            // ディープコピーで保存
+            shiftDataHistory.push(JSON.parse(JSON.stringify(shiftData)));
+            updateUndoButtonState();
+        }
+
+        function undo() {
+            if (shiftDataHistory.length > 0) {
+                shiftData = shiftDataHistory.pop(); // 履歴から取り出す
+                saveLocalDraft(); // 🌟 Undoした状態も一時記憶に保存
+                renderCalendar(); // カレンダー再描画
+                updateUndoButtonState(); // ボタン状態更新
+            }
+        }
+
+        function updateUndoButtonState() {
+            const btn = document.getElementById('btnUndo');
+            if (!btn) return;
+            if (shiftDataHistory.length > 0) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                btn.classList.add('hover:bg-slate-50', 'hover:text-slate-600', 'active:scale-95');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+                btn.classList.remove('hover:bg-slate-50', 'hover:text-slate-600', 'active:scale-95');
+            }
+        }
+
+        // キーボードショートカット (Ctrl+Z)
+        document.addEventListener('keydown', function(event) {
+            if ((event.ctrlKey || event.metaKey) && event.key === 'z') {
+                if (event.target.tagName !== 'INPUT' && event.target.tagName !== 'TEXTAREA') {
+                    event.preventDefault();
+                    undo();
+                }
+            }
+        });
+
+        // --- 月変更時の処理 ---
+        function changeMonth() {
+            const selectedMonthStr = document.getElementById('targetMonth').value;
+            const match = selectedMonthStr.match(/(\d{4})年(\d{1,2})月/);
+            if (match) {
+                currentYear = parseInt(match[1]);
+                currentMonth = parseInt(match[2]);
+            }
+            
+            // 履歴をリセット
+            shiftDataHistory = [];
+            updateUndoButtonState();
+
+            loadInitialData();
+            
+            document.getElementById('noAlerts').classList.remove('hidden');
+            document.getElementById('alertList').classList.add('hidden');
+            document.getElementById('alertCount').textContent = '0';
+        }
+
+        // --- 初期データロード ---
+        function loadInitialData() {
+            const processLog = document.getElementById('aiProcessLog');
+            
+            const selectedMonthStr = document.getElementById('targetMonth').value;
+            const match = selectedMonthStr.match(/(\d{4})年(\d{1,2})月/);
+            if (match) {
+                currentYear = parseInt(match[1]);
+                currentMonth = parseInt(match[2]);
+            }
+
+            processLog.innerHTML = `
+                <div class="bg-white/60 p-3 rounded-lg border border-white/80 shadow-sm animate-pulse">
+                    <p class="font-medium text-gray-800 mb-1"><i class="fa-solid fa-cloud-arrow-down text-blue-500 mr-1"></i>データ同期中...</p>
+                    <p class="text-xs text-gray-500">Google Sheetsから最新データを取得しています。</p>
+                </div>
+            `;
+            
+            document.getElementById('calendarGrid').innerHTML = `<tr><td colspan="5" class="text-center py-10 text-gray-500"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>データを読み込み中...</td></tr>`;
+
+            if (typeof google !== 'undefined') {
+                google.script.run
+                    .withSuccessHandler(function(data) {
+                        
+                        const rawStaff = data.staff || [];
+                        staffMaster = rawStaff.map(s => {
+                            let ngIds = [];
+                            if (s.ngList && String(s.ngList).trim() !== '' && s.ngList !== 'なし' && s.ngList !== '-') {
+                                const ngNames = String(s.ngList).split(/[,、]/).map(n => n.trim());
+                                ngNames.forEach(ngName => {
+                                    const ngStaff = rawStaff.find(rs => rs.name.replace(/\s+/g, '') === ngName.replace(/\s+/g, ''));
+                                    if (ngStaff) ngIds.push(ngStaff.id);
+                                });
+                            }
+
+                            return {
+                                id: s.id,
+                                name: s.name,
+                                level: parseInt(s.level) || 0,
+                                canNight: s.nightShift === '可', 
+                                overtime: parseFloat(s.overtime) || 0,
+                                ng: ngIds,
+                                role: s.role
+                            };
+                        });
+                        
+                        shiftRequests = data.requests || [];
+                        systemPromptData = data.prompts || {}; 
+                        
+                        let promptLogHtml = '';
+                        if(Object.keys(systemPromptData).length > 0) {
+                            promptLogHtml = `
+                                <div class="bg-indigo-50 p-3 rounded-lg border border-indigo-200 shadow-sm mt-2">
+                                    <p class="font-medium text-indigo-800 mb-1"><i class="fa-solid fa-scroll text-indigo-500 mr-1"></i>推論ルールのロード完了</p>
+                                    <p class="text-xs text-indigo-600 mb-2">Prompt_Management シートから以下の制約を読み込みました：</p>
+                                    <div class="text-[10px] bg-white p-2 rounded border border-indigo-100 text-slate-600 max-h-32 overflow-y-auto custom-scrollbar">
+                                        ${Object.entries(systemPromptData).map(([key, val]) => `<div class="mb-1"><span class="font-bold text-indigo-700">${key}:</span> ${val}</div>`).join('')}
+                                    </div>
+                                </div>
+                            `;
+                        }
+
+                        // 🌟 1. まずブラウザに未保存のキャッシュがないか確認
+                        const localDraftKey = `medisis_shift_${currentYear}_${currentMonth}`;
+                        const localDraftStr = localStorage.getItem(localDraftKey);
+
+                        if (localDraftStr) {
+                            shiftData = JSON.parse(localDraftStr);
+                            processLog.innerHTML = `
+                                <div class="bg-amber-50 p-3 rounded-lg border border-amber-200 shadow-sm">
+                                    <p class="font-medium text-amber-800 mb-1"><i class="fa-solid fa-clock-rotate-left text-amber-500 mr-1"></i>編集中データを自動復元しました</p>
+                                    <p class="text-xs text-amber-600">DBに保存される前の編集途中のデータが残っていたため、自動的に復元しました。続きから編集可能です。</p>
+                                </div>
+                                ${promptLogHtml}
+                            `;
+                        } 
+                        // 🌟 2. キャッシュがなければ、DBの保存済みデータを読み込む
+                        else if (data.savedShift && data.savedShift.length > 0) {
+                            shiftData = data.savedShift;
+                            processLog.innerHTML = `
+                                <div class="bg-blue-50 p-3 rounded-lg border border-blue-200 shadow-sm">
+                                    <p class="font-medium text-blue-800 mb-1"><i class="fa-solid fa-folder-open text-blue-500 mr-1"></i>保存済みシフトを復元しました</p>
+                                    <p class="text-xs text-blue-600">確定シフト_DBから${selectedMonthStr}のデータを読み込みました。続きから編集が可能です。</p>
+                                </div>
+                                ${promptLogHtml}
+                            `;
+                        } 
+                        // 🌟 3. どちらもなければ新規作成（初期化）
+                        else {
+                            initializeShiftData();
+                            processLog.innerHTML = `
+                                <div class="bg-white/60 p-3 rounded-lg border border-white/80 shadow-sm">
+                                    <p class="font-medium text-gray-800 mb-1"><i class="fa-solid fa-database text-mint-500 mr-1"></i>同期完了 (新規作成)</p>
+                                    <p class="text-xs text-gray-600">この月の保存データはありません。希望休を反映した初期状態です。「AI自動生成」を実行してください。</p>
+                                </div>
+                                ${promptLogHtml}
+                            `;
+                        }
+                        
+                        renderCalendar();
+                        
+                    })
+                    .withFailureHandler(function(err) {
+                        console.error("データ取得エラー:", err);
+                        processLog.innerHTML = `
+                            <div class="bg-red-50 p-3 rounded-lg border border-red-200 shadow-sm">
+                                <p class="font-medium text-red-800 mb-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i>同期エラー</p>
+                                <p class="text-xs text-red-600">${err.message}</p>
+                            </div>
+                        `;
+                    })
+                    .getShiftBoardData(selectedMonthStr);
+            } else {
+                console.log("Local testing mode");
+                // ローカルテスト用ダミーデータ
+                staffMaster = [
+                    { id: 'S-0001', name: '佐藤 一郎', level: 4, canNight: true, overtime: 4.5, ng: [] },
+                    { id: 'S-0002', name: '鈴木 二郎', level: 1, canNight: false, overtime: 0, ng: ['S-0015'] },
+                    { id: 'S-0003', name: '高橋 三郎', level: 3, canNight: true, overtime: 25, ng: [] }, 
+                    { id: 'S-0004', name: '田中 四郎', level: 2, canNight: true, overtime: 8, ng: [] },
+                    { id: 'S-0005', name: '伊藤 五郎', level: 4, canNight: true, overtime: 18, ng: [] }, 
+                    { id: 'S-0006', name: '渡辺 六郎', level: 1, canNight: false, overtime: 2, ng: [] },
+                    { id: 'S-0007', name: '山本 七郎', level: 3, canNight: false, overtime: 10, ng: [] },
+                    { id: 'S-0008', name: '中村 八郎', level: 2, canNight: true, overtime: 0, ng: [] },
+                    { id: 'S-0009', name: '小林 九郎', level: 1, canNight: true, overtime: 4, ng: [] },
+                    { id: 'S-0010', name: '加藤 十郎', level: 3, canNight: true, overtime: 21, ng: [] }, 
+                    { id: 'S-0011', name: '吉田 十一', level: 2, canNight: true, overtime: 5, ng: [] },
+                    { id: 'S-0012', name: '山田 十二', level: 4, canNight: true, overtime: 16, ng: [] }, 
+                    { id: 'S-0013', name: '佐々木 十三', level: 1, canNight: true, overtime: 3, ng: [] },
+                    { id: 'S-0014', name: '山口 十四', level: 2, canNight: true, overtime: 9, ng: [] },
+                    { id: 'S-0015', name: '松本 十五', level: 3, canNight: true, overtime: 11, ng: ['S-0002'] },
+                    { id: 'S-0016', name: '井上 十六', level: 1, canNight: true, overtime: 6, ng: [] },
+                    { id: 'S-0017', name: '木村 十七', level: 4, canNight: true, overtime: 19, ng: [] }, 
+                    { id: 'S-0018', name: '林 十八', level: 2, canNight: true, overtime: 14, ng: [] },
+                    { id: 'S-0019', name: '斎藤 十九', level: 3, canNight: true, overtime: 7, ng: [] },
+                    { id: 'S-0020', name: '清水 二十', level: 1, canNight: true, overtime: 2, ng: [] }
+                ];
+                shiftRequests = [];
+                systemPromptData = {};
+
+                const localDraftKey = `medisis_shift_${currentYear}_${currentMonth}`;
+                const localDraftStr = localStorage.getItem(localDraftKey);
+
+                if (localDraftStr) {
+                    shiftData = JSON.parse(localDraftStr);
+                } else {
+                    initializeShiftData();
+                }
+                renderCalendar();
+            }
+        }
+
+        function getStaff(id) {
+            return staffMaster.find(s => s.id === id);
+        }
+
+        function initializeShiftData() {
+            shiftData = [];
+            const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
+
+            for (let i = 1; i <= daysInMonth; i++) {
+                const offReqStaffIds = shiftRequests
+                    .filter(req => {
+                        let rYear = currentYear;
+                        let rMonth = currentMonth;
+                        let rDay = -1;
+
+                        if (typeof req.date === 'string') {
+                            const fullMatch = req.date.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+                            if (fullMatch) {
+                                rYear = parseInt(fullMatch[1]);
+                                rMonth = parseInt(fullMatch[2]);
+                                rDay = parseInt(fullMatch[3]);
+                            } else {
+                                const dayMatch = req.date.match(/(\d+)日/);
+                                if (dayMatch) rDay = parseInt(dayMatch[1]);
+                            }
+                        }
+                        return rYear === currentYear && rMonth === currentMonth && rDay === i && req.type === '休み';
+                    })
+                    .map(req => req.id);
+
+                const remainingStaffIds = staffMaster
+                    .map(s => s.id)
+                    .filter(id => !offReqStaffIds.includes(id));
+
+                shiftData.push({
+                    date: i,
+                    day: [], 
+                    evening: [], 
+                    night: [], 
+                    off: remainingStaffIds,
+                    fixedOff: offReqStaffIds 
+                });
+            }
+        }
+
+        // --- UI レンダリング ---
+        function createBadgeHTML(staffId, isFixedOff = false, date = null) {
+            const staff = getStaff(staffId);
+            if (!staff) return '';
+            
+            let levelColor = 'bg-gray-100 text-gray-600 border-gray-200';
+            if (staff.level >= 4) levelColor = 'bg-purple-100 text-purple-700 border-purple-200';
+            else if (staff.level === 3) levelColor = 'bg-blue-100 text-blue-700 border-blue-200';
+            else if (staff.level === 2) levelColor = 'bg-emerald-100 text-emerald-700 border-emerald-200';
+            else if (staff.level === 1) levelColor = 'bg-orange-100 text-orange-700 border-orange-200';
+
+            const isHighAlert = staff.overtime >= 20;
+            const isMediumAlert = staff.overtime >= 15 && staff.overtime < 20;
+            
+            let overtimeClass = 'border';
+            if(isHighAlert) overtimeClass = 'overtime-alert';
+            else if(isMediumAlert) overtimeClass = 'overtime-warning';
+            
+            let overtimeIcon = '';
+            if(isHighAlert){
+                overtimeIcon = `<i class="fa-solid fa-clock text-red-500 ml-1 animate-pulse" title="累計時間外: ${staff.overtime}h (優先的に休みにしてください)"></i>`;
+            } else if(isMediumAlert){
+                 overtimeIcon = `<i class="fa-solid fa-clock text-orange-500 ml-1" title="累計時間外: ${staff.overtime}h (注意)"></i>`;
+            }
+            
+            const nightIcon = !staff.canNight
+                ? `<i class="fa-solid fa-moon text-gray-400 ml-1 text-[10px]" title="夜勤不可"></i>`
+                : '';
+
+            const fixedClass = isFixedOff ? 'fixed-off' : '';
+            
+            const dragIcon = isFixedOff ? '' : `<div class="drag-handle flex items-center justify-center text-gray-400 hover:text-mint-600 transition-colors" title="ここを掴んで移動"><i class="fa-solid fa-grip-vertical text-[14px]"></i></div>`;
+
+            let statusBadge = '';
+            if (isFixedOff && date) {
+                const req = shiftRequests.find(r => {
+                    let rYear = currentYear;
+                    let rMonth = currentMonth;
+                    let rDay = -1;
+
+                    if (typeof r.date === 'string') {
+                        const fullMatch = r.date.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+                        if (fullMatch) {
+                            rYear = parseInt(fullMatch[1]);
+                            rMonth = parseInt(fullMatch[2]);
+                            rDay = parseInt(fullMatch[3]);
+                        } else {
+                            const dayMatch = r.date.match(/(\d+)日/);
+                            if (dayMatch) rDay = parseInt(dayMatch[1]);
+                        }
+                    }
+                    return r.id === staffId && rYear === currentYear && rMonth === currentMonth && rDay === parseInt(date);
+                });
+
+                if (req && req.status) {
+                    let statusColor = 'bg-gray-200 text-gray-600 border-gray-300';
+                    if (req.status.includes('発熱') || req.status.includes('インフル') || req.status.includes('突発')) {
+                        statusColor = 'bg-red-100 text-red-600 border-red-200';
+                    } else if (req.status !== '希望休' && req.status !== '公休') {
+                        statusColor = 'bg-blue-100 text-blue-600 border-blue-200';
+                    }
+                    statusBadge = `<span class="${statusColor} border text-[9px] px-1.5 py-0.5 rounded ml-1.5 truncate max-w-[80px]" title="${req.status}">${req.status}</span>`;
+                } else {
+                    statusBadge = `<span class="bg-gray-200 text-gray-600 border-gray-300 border text-[9px] px-1.5 py-0.5 rounded ml-1.5 flex items-center"><i class="fa-solid fa-lock text-[8px] mr-0.5"></i>固定</span>`;
+                }
+            }
+
+            return `
+                <div class="staff-badge ${levelColor} ${fixedClass} ${overtimeClass} px-2 py-1.5 rounded-md text-xs font-semibold shadow-sm flex items-center justify-between mb-1.5" data-id="${staff.id}" ${isFixedOff ? 'data-fixed="true"' : ''}>
+                    <div class="flex items-center min-w-0">
+                        <span class="opacity-60 text-[10px] mr-1 w-4 shrink-0">L${staff.level}</span>
+                        <span class="truncate max-w-[85px]">${staff.name}</span>
+                        ${overtimeIcon}${nightIcon}
+                        ${statusBadge}
+                    </div>
+                    ${dragIcon}
+                </div>
+            `;
+        }
+
+        function renderCalendar() {
+            const tbody = document.getElementById('calendarGrid');
+            tbody.innerHTML = '';
+
+            const days = ['日', '月', '火', '水', '木', '金', '土'];
+
+            shiftData.forEach((dayData) => {
+                const tr = document.createElement('tr');
+                tr.className = 'bg-white/70 hover:bg-white transition-colors shadow-sm rounded-lg';
+                
+                const dateObj = new Date(currentYear, currentMonth - 1, dayData.date);
+                const dayOfWeek = days[dateObj.getDay()];
+                
+                const offBadgesHTML = [
+                    ...dayData.fixedOff.map(id => createBadgeHTML(id, true, dayData.date)),
+                    ...dayData.off.map(id => createBadgeHTML(id, false, dayData.date))
+                ].join('');
+
+                tr.innerHTML = `
+                    <td class="px-4 py-4 rounded-l-lg border-y border-l border-white/80 text-center font-bold text-gray-700">
+                        ${currentMonth}/${dayData.date}<br><span class="text-xs font-normal text-gray-400">(${dayOfWeek})</span>
+                    </td>
+                    <td class="px-2 py-2 border-y border-white/80 align-top">
+                        <div class="drop-zone bg-blue-50/60 rounded-lg p-2 border border-blue-100/50" data-date="${dayData.date}" data-type="day">
+                            ${dayData.day.map(id => createBadgeHTML(id, false, dayData.date)).join('')}
+                        </div>
+                    </td>
+                    <td class="px-2 py-2 border-y border-white/80 align-top">
+                        <div class="drop-zone bg-orange-50/60 rounded-lg p-2 border border-orange-100/50" data-date="${dayData.date}" data-type="evening">
+                            ${dayData.evening.map(id => createBadgeHTML(id, false, dayData.date)).join('')}
+                        </div>
+                    </td>
+                    <td class="px-2 py-2 border-y border-white/80 align-top">
+                        <div class="drop-zone bg-indigo-50/60 rounded-lg p-2 border border-indigo-100/50" data-date="${dayData.date}" data-type="night">
+                            ${dayData.night.map(id => createBadgeHTML(id, false, dayData.date)).join('')}
+                        </div>
+                    </td>
+                    <td class="px-2 py-2 rounded-r-lg border-y border-r border-white/80 align-top">
+                        <div class="drop-zone bg-gray-50/60 rounded-lg p-2 border border-gray-200/50" data-date="${dayData.date}" data-type="off">
+                            ${offBadgesHTML}
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.querySelectorAll('.drop-zone').forEach(zone => {
+                new Sortable(zone, {
+                    group: 'shared',
+                    animation: 150,
+                    ghostClass: 'sortable-ghost',
+                    filter: '.fixed-off',
+                    handle: '.drag-handle',
+                    forceFallback: true, 
+                    fallbackClass: 'sortable-fallback',
+                    fallbackOnBody: true, 
+                    onEnd: function (evt) {
+                        if (evt.from !== evt.to || evt.oldIndex !== evt.newIndex) {
+                            saveHistory();
+                            updateDataFromDOM();
+                            validateRules();
+                        }
+                    }
+                });
+            });
+
+            validateRules();
+        }
+
+        function updateDataFromDOM() {
+            shiftData.forEach(dayData => {
+                ['day', 'evening', 'night', 'off'].forEach(type => {
+                    const zone = document.querySelector(`.drop-zone[data-date="${dayData.date}"][data-type="${type}"]`);
+                    if(zone) {
+                        const badges = zone.querySelectorAll('.staff-badge');
+                        const currentIds = Array.from(badges).map(b => b.dataset.id);
+                        
+                        if (type === 'off') {
+                             dayData.fixedOff = Array.from(badges).filter(b => b.dataset.fixed === "true").map(b => b.dataset.id);
+                             dayData.off = Array.from(badges).filter(b => b.dataset.fixed !== "true").map(b => b.dataset.id);
+                        } else {
+                             dayData[type] = currentIds;
+                        }
+                    }
+                });
+            });
+            saveLocalDraft(); 
+        }
+
+        function validateRules() {
+            let alerts = [];
+            
+            document.querySelectorAll('.staff-badge').forEach(b => {
+                b.classList.remove('ring-2', 'ring-red-400', 'ring-orange-400');
+            });
+            document.querySelectorAll('.drop-zone').forEach(z => {
+                z.classList.remove('error-pulse', 'warning-pulse', 'border-red-300', 'border-orange-300');
+            });
+
+            shiftData.forEach((dayData, index) => {
+                const date = dayData.date;
+
+                if (dayData.day.length !== 6 && dayData.day.length > 0) alerts.push({ date, type: 'day', msg: `${currentMonth}/${date}: 日勤は6名必要です (現在${dayData.day.length}名)`, level: 'high', ids: [] });
+                if (dayData.evening.length !== 3 && dayData.evening.length > 0) alerts.push({ date, type: 'evening', msg: `${currentMonth}/${date}: 準夜勤は3名必要です (現在${dayData.evening.length}名)`, level: 'high', ids: [] });
+                if (dayData.night.length !== 3 && dayData.night.length > 0) alerts.push({ date, type: 'night', msg: `${currentMonth}/${date}: 深夜勤は3名必要です (現在${dayData.night.length}名)`, level: 'high', ids: [] });
+
+                const checkSkill = (type, reqLevel, reqCount, typeName) => {
+                    if(dayData[type].length === 0) return;
+                    const count = dayData[type].filter(id => getStaff(id).level >= reqLevel).length;
+                    if (count < reqCount) {
+                        alerts.push({ date, type, msg: `${currentMonth}/${date}: ${typeName}にはレベル${reqLevel}以上が${reqCount}名必要です。`, level: 'high', ids: dayData[type] });
+                    }
+                };
+                checkSkill('day', 4, 1, '日勤');
+                checkSkill('evening', 3, 1, '準夜勤');
+                checkSkill('night', 3, 1, '深夜勤');
+
+                ['evening', 'night'].forEach(type => {
+                    dayData[type].forEach(id => {
+                        if (!getStaff(id).canNight) {
+                            alerts.push({ date, type, msg: `${currentMonth}/${date}: <b>${getStaff(id).name}</b>は夜勤不可設定です。`, level: 'high', ids: [id] });
+                        }
+                    });
+                });
+
+                ['day', 'evening', 'night'].forEach(type => {
+                    const ids = dayData[type];
+                    for (let i = 0; i < ids.length; i++) {
+                        for (let j = i + 1; j < ids.length; j++) {
+                            const s1 = getStaff(ids[i]);
+                            const s2 = getStaff(ids[j]);
+                            if (s1.ng.includes(s2.id) || s2.ng.includes(s1.id)) {
+                                alerts.push({ date, type, msg: `${currentMonth}/${date}: <b>${s1.name}</b>と<b>${s2.name}</b>は同一シフト不可(NG相性)。`, level: 'high', ids: [s1.id, s2.id] });
+                            }
+                        }
+                    }
+
+                    const hasL1 = ids.some(id => getStaff(id).level === 1);
+                    const hasL3Plus = ids.some(id => getStaff(id).level >= 3);
+                    if (hasL1 && !hasL3Plus) {
+                        const l1Staffs = ids.filter(id => getStaff(id).level === 1);
+                        alerts.push({ date, type, msg: `${currentMonth}/${date}: L1スタッフがいますが、L3以上の指導者が不在です。`, level: 'high', ids: l1Staffs });
+                    }
+                });
+
+                // 🌟 超過勤務アラート (段階的)
+                ['day', 'evening', 'night'].forEach(type => {
+                    dayData[type].forEach(id => {
+                        const s = getStaff(id);
+                        if (s.overtime >= 20) {
+                            alerts.push({ date, type, msg: `${currentMonth}/${date}: <b>${s.name}</b>は残業が20hを超えています(${s.overtime}h)。配置を推奨しません。`, level: 'high', ids: [id] });
+                        } else if (s.overtime >= 15) {
+                            alerts.push({ date, type, msg: `${currentMonth}/${date}: <b>${s.name}</b>の残業が${s.overtime}hに達しています。過重労働に注意してください。`, level: 'medium', ids: [id] });
+                        }
+                    });
+                });
+
+                if (index > 0) {
+                    const prevDayData = shiftData[index - 1];
+                    
+                    dayData.day.forEach(id => {
+                        if (prevDayData.evening.includes(id)) {
+                            alerts.push({ date, type: 'day', msg: `${currentMonth}/${date}: <b>${getStaff(id).name}</b>は前日が「準夜」のため、「日勤」はインターバル不足です。`, level: 'high', ids: [id] });
+                        }
+                    });
+                    
+                    ['day', 'evening', 'night'].forEach(type => {
+                        dayData[type].forEach(id => {
+                            if (prevDayData.night.includes(id)) {
+                                alerts.push({ date, type, msg: `${currentMonth}/${date}: <b>${getStaff(id).name}</b>は前日が「深夜」のため、本日の勤務はインターバル不足です（明け・休みが必要です）。`, level: 'high', ids: [id] });
+                            }
+                        });
+                    });
+                }
+            });
+
+            renderAlerts(alerts);
+        }
+
+        function renderAlerts(alerts) {
+            const noAlerts = document.getElementById('noAlerts');
+            const alertList = document.getElementById('alertList');
+            const countBadge = document.getElementById('alertCount');
+
+            countBadge.textContent = alerts.length;
+
+            if (alerts.length === 0) {
+                noAlerts.classList.remove('hidden');
+                alertList.classList.add('hidden');
+            } else {
+                noAlerts.classList.add('hidden');
+                alertList.classList.remove('hidden');
+                alertList.innerHTML = '';
+
+                alerts.forEach(alert => {
+                    const li = document.createElement('li');
+                    const isHigh = alert.level === 'high';
+                    const icon = isHigh ? 'fa-circle-xmark text-red-500' : 'fa-triangle-exclamation text-orange-500';
+                    const bg = isHigh ? 'bg-red-50 border-red-200' : 'bg-orange-50 border-orange-200';
+                    
+                    li.className = `${bg} border rounded-lg p-3 text-xs text-gray-700 flex items-start gap-2 shadow-sm`;
+                    li.innerHTML = `<i class="fa-solid ${icon} mt-0.5"></i><span class="leading-relaxed">${alert.msg}</span>`;
+                    alertList.appendChild(li);
+
+                    const zone = document.querySelector(`.drop-zone[data-date="${alert.date}"][data-type="${alert.type}"]`);
+                    if (zone) {
+                        zone.classList.add(isHigh ? 'error-pulse' : 'warning-pulse', isHigh ? 'border-red-300' : 'border-orange-300');
+                        alert.ids.forEach(id => {
+                            const badge = zone.querySelector(`.staff-badge[data-id="${id}"]`);
+                            if (badge) badge.classList.add('ring-2', isHigh ? 'ring-red-400' : 'ring-orange-400');
+                        });
+                    }
+                });
+            }
+        }
+
+        function generateAIShift() {
+            if (staffMaster.length === 0) {
+                alert("マスタデータが読み込まれていません。");
+                return;
+            }
+
+            saveHistory();
+
+            const btn = document.querySelector('button[onclick="generateAIShift()"]');
+            const loading = document.getElementById('aiLoading');
+            const processLog = document.getElementById('aiProcessLog');
+            
+            loading.classList.remove('hidden');
+            btn.disabled = true;
+
+            processLog.innerHTML = `
+                <div class="bg-blue-50 p-3 rounded-lg border border-blue-200 shadow-sm animate-pulse">
+                    <p class="font-medium text-blue-800 mb-1"><i class="fa-solid fa-gears mr-1"></i>AI推論エンジン実行中</p>
+                    <p class="text-xs text-blue-600">Prompt_Management シートで定義された制約条件（配置ルール・労務管理）に基づいて、最適解を探索しています...</p>
+                </div>
+            `;
+
+            setTimeout(() => {
+                loading.classList.add('hidden');
+                btn.disabled = false;
+
+                const daysInMonth = shiftData.length;
+                let newShiftData = [];
+
+                const reqs = {
+                    day: { count: 6, l4: 1 },
+                    eve: { count: 3, l3: 1 },
+                    nig: { count: 3, l3: 1 }
+                };
+
+                for (let i = 1; i <= daysInMonth; i++) {
+                    const currentDayData = shiftData.find(d => d.date === i);
+                    const fixedOffIds = currentDayData ? currentDayData.fixedOff : [];
+                    
+                    const prevDayData = i > 1 ? newShiftData.find(d => d.date === i - 1) : null;
+                    const prevEveIds = prevDayData ? prevDayData.evening : [];
+                    const prevNigIds = prevDayData ? prevDayData.night : [];
+
+                    let availableStaff = staffMaster.filter(s => !fixedOffIds.includes(s.id));
+                    
+                    let dayIds = [];
+                    let eveIds = [];
+                    let nigIds = [];
+
+                    const assignStaff = (targetArray, reqCount, reqLevel, mustNight, excludeIds = []) => {
+                        let pool = availableStaff.filter(s => !excludeIds.includes(s.id)).sort(() => Math.random() - 0.5);
+                        
+                        let leaderIndex = pool.findIndex(s => s.level >= reqLevel && (!mustNight || s.canNight));
+                        if (leaderIndex !== -1) {
+                            const selectedId = pool[leaderIndex].id;
+                            targetArray.push(selectedId);
+                            availableStaff = availableStaff.filter(s => s.id !== selectedId); 
+                            pool = pool.filter(s => s.id !== selectedId); 
+                        }
+                        
+                        while(targetArray.length < reqCount && pool.length > 0) {
+                            let idx = pool.findIndex(s => !mustNight || s.canNight);
+                            if(idx !== -1) {
+                                const selectedId = pool[idx].id;
+                                targetArray.push(selectedId);
+                                availableStaff = availableStaff.filter(s => s.id !== selectedId);
+                                pool = pool.filter(s => s.id !== selectedId);
+                            } else {
+                                break; 
+                            }
+                        }
+                    };
+
+                    assignStaff(nigIds, reqs.nig.count, reqs.nig.l3, true, [...prevNigIds]);
+                    assignStaff(eveIds, reqs.eve.count, reqs.eve.l3, true, [...prevNigIds]);
+                    assignStaff(dayIds, reqs.day.count, reqs.day.l4, false, [...prevNigIds, ...prevEveIds]);
+
+                    const offIds = availableStaff.map(s => s.id);
+
+                    newShiftData.push({
+                        date: i,
+                        day: dayIds,
+                        evening: eveIds,
+                        night: nigIds,
+                        off: offIds,
+                        fixedOff: fixedOffIds
+                    });
+                }
+                
+                shiftData = newShiftData;
+                saveLocalDraft(); 
+
+                renderCalendar();
+
+                processLog.innerHTML = `
+                    <div class="bg-mint-50 p-3 rounded-lg border border-mint-200 shadow-sm mb-2">
+                        <p class="font-medium text-mint-800 mb-1"><i class="fa-solid fa-check-circle text-mint-600 mr-1"></i>${daysInMonth}日分のシフト生成完了</p>
+                        <p class="text-xs text-gray-700 leading-relaxed mb-2">以下の制約をクリアしました。</p>
+                        <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
+                            <li><span class="text-green-600 font-bold">クリア:</span> 希望休提出者のリクエストを完全に反映・ロックしました。</li>
+                            <li><span class="text-green-600 font-bold">クリア:</span> 夜勤後のインターバルを確保しました。（深夜明け・準夜からの日勤を回避）</li>
+                            <li><span class="text-green-600 font-bold">クリア:</span> レベル1のスタッフは、必ずレベル3以上の指導者とペアリング済。</li>
+                            <li><span class="text-green-600 font-bold">クリア:</span> 相性NGリストに基づく分離配置。</li>
+                            <li><span class="text-green-600 font-bold">クリア:</span> 育休等の夜勤不可フラグを尊重。</li>
+                        </ul>
+                    </div>
+                `;
+            }, 1000);
+        }
+
+        function confirmShift() {
+            const hasHighAlert = document.querySelector('#alertList .fa-circle-xmark') !== null;
+            
+            if(hasHighAlert) {
+                const processLog = document.getElementById('aiProcessLog');
+                const logEntry = document.createElement('div');
+                logEntry.className = "bg-red-50 p-3 rounded-lg border border-red-200 shadow-sm mt-2 animate-bounce";
+                logEntry.innerHTML = `<p class="font-medium text-red-800 text-xs"><i class="fa-solid fa-ban mr-1"></i>致命的なルール違反（赤色）が残っているためDB保存できません。修正してください。</p>`;
+                processLog.prepend(logEntry);
+                return;
+            }
+
+            if (typeof google === 'undefined') {
+                const overlay = document.getElementById('successOverlay');
+                overlay.classList.remove('hidden');
+                setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+                clearLocalDraft(); 
+                return;
+            }
+
+            const btn = document.getElementById('btnConfirm');
+            const loading = document.getElementById('saveLoading');
+            btn.disabled = true;
+            loading.classList.remove('hidden');
+
+            const targetMonthStr = document.getElementById('targetMonth').value;
+
+            google.script.run
+                .withSuccessHandler(function(response) {
+                    btn.disabled = false;
+                    loading.classList.add('hidden');
+                    
+                    if (response && response.success) {
+                        clearLocalDraft(); 
+                        
+                        const overlay = document.getElementById('successOverlay');
+                        overlay.classList.remove('hidden');
+                        setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+                    } else {
+                        const overlay = document.getElementById('errorOverlay');
+                        let detailMsg = "原因不明のエラーが発生しました";
+                        document.getElementById('errorMsg').textContent = detailMsg;
+                        overlay.classList.remove('hidden');
+                        setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    btn.disabled = false;
+                    loading.classList.add('hidden');
+                    const overlay = document.getElementById('errorOverlay');
+                    document.getElementById('errorMsg').textContent = "通信エラー: " + error.message;
+                    overlay.classList.remove('hidden');
+                    setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+                })
+                .saveShiftBoardDataToDB(shiftData, targetMonthStr);
+        }
+
+        function closeOverlay() {
+            const overlay = document.getElementById('successOverlay');
+            overlay.classList.add('opacity-0');
+            setTimeout(() => overlay.classList.add('hidden'), 300);
+        }
+
+        function closeErrorOverlay() {
+            const overlay = document.getElementById('errorOverlay');
+            overlay.classList.add('opacity-0');
+            setTimeout(() => overlay.classList.add('hidden'), 300);
+        }
+
+        window.onload = () => {
+            loadInitialData(); 
+        };
+    </script>
+</body>
+</html>

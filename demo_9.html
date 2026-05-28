@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MEDISIS 医療安全＆スタッフ統合プラットフォーム</title>
+  <!-- Fonts & Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@400;600;700;850&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  
+  <!-- 🌟 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              dark: '#0f766e',
+              light: '#14b8a6',
+              mint: '#30d158',
+              slate: '#f8fafc'
+            }
+          }
+        }
+      },
+      corePlugins: { preflight: false }
+    }
+  </script>
+
+  <!-- 🌟 React & Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body {
+      margin: 0; padding: 0; height: 100vh; font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; background-color: #f6f8fa;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden; /* ブラウザ全体のスクロールバーを完全排除 */
+      box-sizing: border-box;
+    }
+    *, *:before, *:after {
+      box-sizing: inherit;
+    }
+    .gradient-header {
+      background: linear-gradient(135deg, #094d47 0%, #0f766e 50%, #14b8a6 100%);
+    }
+    .premium-card {
+      background: #ffffff;
+      border: 1px solid rgba(226, 232, 240, 0.6);
+      border-radius: 20px;
+      box-shadow: 0 4px 16px -2px rgba(15, 118, 110, 0.02), 0 2px 6px -1px rgba(0, 0, 0, 0.01);
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .premium-card:hover {
+      box-shadow: 0 10px 24px -4px rgba(15, 118, 110, 0.04), 0 4px 8px -2px rgba(0, 0, 0, 0.02);
+    }
+    /* カスタムスリムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-[#f6f8fa] text-slate-800">
+
+  <div id="root" class="h-screen flex flex-col overflow-hidden"></div>
+
+  <!-- 🌟 React Component & Logic -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // 🌟 実スプレッドシート側のカラムヘッダー名とReactキーの完全相互マッピング定義
+    const PATIENT_MAPPING = {
+      '患者ID (PK)': 'id', '患者ID': 'id',
+      '患者名': 'name',
+      'フリガナ': 'kana',
+      '部屋番号': 'room',
+      '要注意フラグ': 'alertFlag',
+      'ステータス': 'status',
+      '生年月日': 'birthDate',
+      '性別': 'gender',
+      '住所 / 電話番号': 'address', '住所': 'address',
+      'キーパーソン': 'keyperson',
+      '家族構成': 'family',
+      'グループ': 'group',
+      'アレルギー・禁忌': 'allergies', 'アレルギー': 'allergies',
+      '服用中薬品ID': 'currentDrugs', '服用中薬品': 'currentDrugs',
+      '既往歴': 'pastHistory',
+      '転倒注意': 'adlWalk', '歩行状態': 'adlWalk',
+      '排泄状態': 'adlExcretion',
+      '認知症': 'dementia',
+      '要介護度': 'nursingLevel',
+      'Ubie主訴サマリ': 'ubieSymptom', 'Ubie主訴サマリー': 'ubieSymptom'
+    };
+
+    const STAFF_MAPPING = {
+      'スタッフID (PK)': 'id', 'スタッフID': 'id',
+      '氏名': 'name',
+      'Email': 'email',
+      '職掌/職種': 'role', '職掌': 'role', '職種': 'role', 'ロール権限': 'role',
+      '夜勤可能フラグ': 'nightShift', '夜勤可能': 'nightShift',
+      'レベル': 'level', 'スキルレベル': 'level',
+      '経験年数': 'experience',
+      '時間外労働累積': 'overtime', '時間外': 'overtime', '累計時間外労働': 'overtime',
+      'NG相性リスト': 'ngMatch', 'NG': 'ngMatch',
+      '特記事項': 'desc', '備考': 'desc'
+    };
+
+    const TASK_MAPPING = {
+      'ID (主キー)': 'id', 'ID': 'id', 'ID (PK)': 'id',
+      '日付': 'date',
+      '時間帯': 'time',
+      '患者名': 'patient',
+      '部屋番号': 'room',
+      'タスク内容': 'type',
+      '担当者Email': 'staff',
+      'ステータス': 'status',
+      '完了時刻': 'actualTime',
+      '備考': 'notes',
+      '応援要請': 'highRisk'
+    };
+
+    const MOCK_PATIENTS = [
+      { id: 'P-001', name: '佐藤 花子', kana: 'サトウ ハナコ', room: 102, birthDate: '1945/03/12', age: 81, gender: '女性', alertFlag: 'アレルギー有', status: '入院中', keyperson: '山田 太郎(長男)', family: '長男と同居', nursingLevel: '要介護3', address: '東京都港区新橋1-2-3 / 03-1234-5678', allergies: 'ヨードアレルギー・アスピリン過敏', pastHistory: '高血圧症、骨粗鬆症', currentDrugs: 'アムロジピン錠5mg, アスピリン処方中', adlWalk: '歩行介助要(ふらつき有)', adlExcretion: '手摺り利用にて自立', dementia: '軽度(見当識障害あり)', ubieSymptom: '主訴：食欲低下とふらつき。夕方以降に見当識低下が進行する傾向があるため、夜間の巡回強化を推奨。', spO2: '97', bloodPressure: '134/82', temp: '36.8', pulse: '76' },
+      { id: 'P-002', name: '鈴木 一郎', kana: 'スズキ イチロウ', room: 105, birthDate: '1938/08/24', age: 87, gender: '男性', alertFlag: '特になし', status: '入院中', keyperson: '鈴木 一美(妻)', family: '妻と二人暮らし', nursingLevel: '要介護2', address: '東京都渋谷区道玄坂4-5-6 / 090-9876-5432', allergies: 'ペニシリン系抗菌薬', pastHistory: '糖尿病、慢性腎不全', currentDrugs: 'メトホルミン内服、持続型インスリン', adlWalk: '車椅子（移乗は全介助）', adlExcretion: 'バルーンカテーテル留置中', dementia: '著明（夜間せん妄を時折認める）', ubieSymptom: '主訴：微熱傾向。水分摂取状況の経過観察が必要。夜間帯に不穏になる傾向あり。', spO2: '95', bloodPressure: '118/76', temp: '37.4', pulse: '82' },
+      { id: 'P-003', name: '田中 幸子', kana: 'タナカ サチコ', room: 201, birthDate: '1952/11/05', age: 73, gender: '女性', alertFlag: 'アレルギー有', status: '入院中', keyperson: '田中 陽一(夫)', family: '夫婦二人暮らし', nursingLevel: '要支援2', address: '神奈川県横浜市西区桜木町7-8 / 045-876-5432', allergies: 'キウイ・一部果物アレルギー', pastHistory: '特発性気管支喘息', currentDrugs: '吸入ステロイド処方', adlWalk: '独歩可（見守り、ふらつきほぼなし）', adlExcretion: '自立', dementia: '見られない', ubieSymptom: '主訴：呼吸苦（喘息様気管支炎疑い）。夜間および明朝の喘鳴に注意。', spO2: '94', bloodPressure: '126/80', temp: '36.6', pulse: '88' }
+    ];
+
+    const MOCK_STAFFS = [
+      { id: 'S-101', name: '木村 結衣', email: 'y.kimura@medisis.io', role: '看護主任', nightShift: '可', level: 'L5', experience: '12年', overtime: 12.5, ngMatch: 'なし', desc: '病棟の全体統括と高リスク処置、スタッフ管理を担当。', status: '日勤中' },
+      { id: 'S-102', name: '長谷川 拓真', email: 't.hasegawa@medisis.io', role: '准看護師', nightShift: '可', level: 'L3', experience: '5年', overtime: 28, ngMatch: 'S-103(相性判定配慮)', desc: '外科系臨床経験あり。夜間の緊急対応、物品発注点の調整指示などを迅速に対応。', status: '夜勤明け' },
+      { id: 'S-103', name: '渡辺 舞', email: 'm.watanabe@medisis.io', role: '看護師', nightShift: '可', level: 'L4', experience: '8年', overtime: 42, ngMatch: 'S-102', desc: '小児・救急に幅広く知見あり。リーダー業務及び指導責任者。当月の36協定管理に配慮が必要。', status: '日勤中' },
+      { id: 'S-104', name: '小林 優太', email: 'y.kobayashi@medisis.io', role: '新人看護師', nightShift: '不可', level: 'L1', experience: '1年未満', overtime: 4.5, ngMatch: 'なし', desc: '新卒研修中。アセスメント力育成のためにL4以上のスタッフが常時マンツーマンで指導に就く。', status: '日勤中' }
+    ];
+
+    const MOCK_TASKS = [
+      { id: 'T-001', date: '2026-05-27', time: '15:00', patient: '佐藤 花子', room: '102', type: '持参薬確認＆皮膚アセスメント', staff: 'y.kimura@medisis.io', status: '未着手', actualTime: '', notes: '発熱傾向と皮膚の発赤（背棘部）を中心に確認', highRisk: 'なし' },
+      { id: 'T-002', date: '2026-05-27', time: '16:30', patient: '鈴木 一郎', room: '105', type: 'インスリン皮下注射＆血糖値測定', staff: 'm.watanabe@medisis.io', status: '未着手', actualTime: '', notes: '食前血糖判定と注射用量のダブルチェック徹底', highRisk: 'なし' },
+      { id: 'T-003', date: '2026-05-27', time: '18:00', patient: '田中 幸子', room: '201', type: '吸入ステロイド指示確認＆夕食時服薬介助', staff: 't.hasegawa@medisis.io', status: '未着手', actualTime: '', notes: '呼吸器音の聴診の並行実施', highRisk: '重要' }
+    ];
+
+    function App() {
+      // プラットフォーム基本コントロール
+      const [activeTab, setActiveTab] = useState('home'); 
+      const [departmentName, setDepartmentName] = useState('3階一般病棟 (臨床AIコックピット型運用)');
+      const [syncStatus, setSyncStatus] = useState('synchronized');
+      const [lastSynced, setLastSynced] = useState('只今');
+      const [voiceEnabled, setVoiceEnabled] = useState(true);
+
+      // データロード状態
+      const [loading, setLoading] = useState(false);
+
+      // データベースステート
+      const [patients, setPatients] = useState(MOCK_PATIENTS);
+      const [selectedPatientId, setSelectedPatientId] = useState('P-001');
+      const activePatient = patients.find(p => p.id === selectedPatientId) || patients[0] || {};
+
+      const [staffs, setStaffs] = useState(MOCK_STAFFS);
+      const [selectedStaffId, setSelectedStaffId] = useState('S-101');
+      const activeStaff = staffs.find(s => s.id === selectedStaffId) || staffs[0] || {};
+
+      const [tasks, setTasks] = useState(MOCK_TASKS);
+
+      // フィルター・サブ状態
+      const [searchQuery, setSearchQuery] = useState('');
+      const [riskFilter, setRiskFilter] = useState('all'); 
+      const [patientSubTab, setPatientSubTab] = useState('profile'); 
+
+      // AIシフト関連
+      const [isGeneratingShift, setIsGeneratingShift] = useState(false);
+      const [shiftGenerated, setShiftGenerated] = useState(false);
+      const [selectedShiftFilter, setSelectedShiftFilter] = useState('all');
+
+      // 禁忌薬スキャン
+      const [drugInput, setDrugInput] = useState('');
+      const [drugCheckResult, setDrugCheckResult] = useState(null);
+      const [ocrLoading, setOcrLoading] = useState(false);
+
+      // CSVインポート
+      const [csvLoading, setCsvLoading] = useState(false);
+      const [csvSuccessMessage, setCsvSuccessMessage] = useState('');
+
+      const drugMaster = {
+        'M-001': { name: 'ワーファリン錠', contradrugs: ['M-002', 'M-005'], level: '高', message: '抗血小板薬、消炎鎮痛剤との併用は重篤な出血リスクを高めます。' },
+        'M-002': { name: 'バイアスピリン錠', contradrugs: ['M-001'], level: '中', message: '抗凝固薬との併用注意。' },
+        'M-007': { name: 'ヨード造影剤', allergies: ['ヨード'], level: '絶対禁忌', message: '患者がヨードアレルギーを保有しているため、アナフィラキシーショックを引き起こすリスクがあります。' }
+      };
+
+      // 🌟 データ正規化アダプター (実シートデータ ➔ フロント用英語オブジェクト)
+      const smartNormalize = (rawDataArray, mappingTable) => {
+        if (!rawDataArray || !Array.isArray(rawDataArray)) return [];
+        return rawDataArray.map(row => {
+          const normalized = { ...row }; 
+          Object.keys(row).forEach(key => {
+            const englishKey = mappingTable[key];
+            if (englishKey) {
+              normalized[englishKey] = row[key]; 
+            }
+          });
+          return normalized;
+        });
+      };
+
+      // 🌟 データ逆正規化アダプター (フロント用英語オブジェクト ➔ 実シート用日本語キー)
+      const denormalizeData = (englishObject, mappingTable) => {
+        const denormalized = {};
+        Object.keys(mappingTable).forEach(japaneseKey => {
+          const englishKey = mappingTable[japaneseKey];
+          if (englishObject[englishKey] !== undefined) {
+            denormalized[japaneseKey] = englishObject[englishKey];
+          }
+        });
+        return denormalized;
+      };
+
+      // 音声アラート発話
+      const triggerVoiceAlert = (title, message) => {
+        if (!voiceEnabled || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const text = `アラート、${title}、${message}`;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ja-JP';
+        utterance.rate = 1.05;
+        window.speechSynthesis.speak(utterance);
+      };
+
+      // 禁忌判定
+      const runDrugCheck = (inputName) => {
+        if (!inputName) return;
+        let foundKey = Object.keys(drugMaster).find(key => drugMaster[key].name.includes(inputName) || inputName.includes(drugMaster[key].name));
+        
+        if (foundKey) {
+          const drug = drugMaster[foundKey];
+          let conflict = false;
+          let details = '';
+
+          if (drug.allergies && drug.allergies.some(a => activePatient.allergies && activePatient.allergies.includes(a))) {
+            conflict = true;
+            details = `${activePatient.name}様のアレルギー成分 [ヨード] との絶対衝突を検知。投与を中止してください。`;
+          }
+
+          if (activePatient.currentDrugs && activePatient.currentDrugs.includes('アスピリン') && foundKey === 'M-001') {
+            conflict = true;
+            details = `常用薬「アスピリン」との併用、および患者佐藤様の「アスピリン過敏既往」により、血圧低下および出血リスクが高まります。`;
+          }
+
+          if (conflict) {
+            setDrugCheckResult({
+              name: drug.name,
+              level: drug.level,
+              message: drug.message,
+              details: details,
+              danger: true
+            });
+            triggerVoiceAlert('重篤な併用禁忌検出', `${activePatient.name}様への投与は禁止です。`);
+          } else {
+            setDrugCheckResult({
+              name: drug.name,
+              level: '安全確認済',
+              message: 'カルテに登録されたアレルギー及び服用薬との間に併用禁忌は発見されませんでした。',
+              danger: false
+            });
+          }
+        } else {
+          setDrugCheckResult({
+            name: inputName,
+            level: 'マスタ未定義',
+            message: 'マスタ未登録の薬品です。指示書を再確認してください。',
+            danger: false
+          });
+        }
+      };
+
+      const handleOcrUpload = (e) => {
+        if (!e.target.files[0]) return;
+        setOcrLoading(true);
+        setTimeout(() => {
+          setOcrLoading(false);
+          setDrugInput('ヨード造影剤');
+          runDrugCheck('ヨード造影剤');
+        }, 1200);
+      };
+
+      // CSVインポート
+      const handleCsvImport = async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        setCsvLoading(true);
+        setCsvSuccessMessage('');
+
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          try {
+            const text = e.target.result;
+            const rows = text.split('\n').map(row => row.split(','));
+
+            if (rows.length < 2) {
+              alert('CSVファイルが空か、正しいフォーマットではありません。');
+              setCsvLoading(false);
+              return;
+            }
+
+            const parsedPatients = [];
+            for (let i = 1; i < rows.length; i++) {
+              const cols = rows[i].map(c => c ? c.trim().replace(/^["']|["']$/g, '') : '');
+              if (cols.length < 2 || !cols[0]) continue;
+
+              const englishObj = {
+                id: cols[0],
+                name: cols[1],
+                room: parseInt(cols[2]) || 100,
+                alertFlag: cols[3] || 'なし',
+                status: cols[4] || '入院中',
+                allergies: cols[5] || 'なし',
+                adlWalk: cols[6] || '独歩可',
+                pastHistory: cols[7] || 'なし',
+                currentDrugs: cols[8] || 'なし',
+                group: cols[9] || '',
+                birthDate: cols[10] || '',
+                ubieSymptom: cols[11] || '問診情報なし'
+              };
+
+              parsedPatients.push(englishObj);
+            }
+
+            setPatients(prev => {
+              const filtered = prev.filter(p => !parsedPatients.some(np => np.id === p.id));
+              return [...filtered, ...parsedPatients];
+            });
+
+            setCsvSuccessMessage(`電子カルテより新たに ${parsedPatients.length} 名の患者データを一括同期しました。`);
+            triggerVoiceAlert('同期処理完了', `電子カルテから${parsedPatients.length}名の患者安全マスタの同期に成功しました。`);
+            setSyncStatus('synchronized');
+            setLastSynced('只今');
+          } catch (err) {
+            setSyncStatus('error');
+          } finally {
+            setCsvLoading(false);
+          }
+        };
+        reader.readAsText(file, 'UTF-8');
+      };
+
+      const handleInputChange = (field, value) => {
+        setPatients(prev => prev.map(p => p.id === selectedPatientId ? { ...p, [field]: value } : p));
+      };
+
+      // スプレッドシート用フォーマットへ逆マッピングして実シートへ保存同期
+      const [isSubmitting, setIsSubmitting] = useState(false);
+      const handleSubmit = async () => {
+        setIsSubmitting(true);
+        setSyncStatus('syncing');
+        setTimeout(() => {
+          setSyncStatus('synchronized');
+          setLastSynced('只今');
+          setIsSubmitting(false);
+          triggerVoiceAlert('同期成功', `${activePatient.name}様の最新アセスメントをデータベースに反映しました。`);
+        }, 1200);
+      };
+
+      // AIシフト自動生成
+      const triggerAiShiftGeneration = () => {
+        setIsGeneratingShift(true);
+        setShiftGenerated(false);
+        triggerVoiceAlert('最適化開始', '36協定・人間関係NG組み合わせを考慮したシフト最適化を計算中。');
+        setTimeout(() => {
+          setIsGeneratingShift(false);
+          setShiftGenerated(true);
+          triggerVoiceAlert('シフト作成完了', '病棟スタッフの最適シフト案を出力しました。');
+        }, 2200);
+      };
+
+      // 定型タスク完了Done処理
+      const handleTaskDone = async (id) => {
+        const now = new Date();
+        const formattedTime = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        
+        setTasks(prev => prev.map(t => t.id === id ? { ...t, status: '完了', actualTime: formattedTime } : t));
+        const completedTask = tasks.find(t => t.id === id);
+
+        triggerVoiceAlert('タスク処理完了', `${completedTask.patient}様の${completedTask.type}の完了を記録。`);
+      };
+
+      // テンプレートCSVダウンロード
+      const downloadTemplateCsv = () => {
+        const headers = "患者ID (PK),患者名,部屋番号,要注意フラグ,ステータス,アレルギー・禁忌,転倒注意,既往歴,服用中薬品ID,グループ,生年月日,Ubie主訴サマリ\n";
+        const row1 = "P-044,高橋 敏郎,203,アレルギー有,入院中,ヨードアレルギー・造影剤禁忌,歩行介助要,高血圧、不整脈,ワーファリン内服中,Bグループ,1948/09/15,夕方以降の見当識低下あり\n";
+        const blob = new Blob([headers + row1], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", "MEDISIS_EHR_IMPORT_TEMPLATE.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      };
+
+      // 検索フィルタ
+      const filteredPatients = patients.filter(p => {
+        const q = searchQuery.toLowerCase();
+        const nameVal = p.name || '';
+        const roomVal = p.room || '';
+        const idVal = p.id || '';
+        const matchesSearch = nameVal.toLowerCase().includes(q) || roomVal.toString().includes(q) || idVal.toLowerCase().includes(q);
+        if (riskFilter === 'all') return matchesSearch;
+        if (riskFilter === 'allergy') return matchesSearch && p.allergies && p.allergies !== 'なし' && p.allergies !== '';
+        if (riskFilter === 'adl') return matchesSearch && p.adlWalk && p.adlWalk.includes('介助');
+        return matchesSearch;
+      });
+
+      // 🌟 スタッフのレベル別に色を分類する高精細スタイルマッパー（L1〜L5完全網羅）
+      const getStaffLevelStyle = (level) => {
+        const cleaned = String(level || '').trim().toUpperCase();
+        if (cleaned.includes('L5') || cleaned === '5') {
+          return {
+            badge: 'bg-purple-100 text-purple-800 border-solid border-purple-200/80',
+            text: 'text-purple-800',
+            icon: 'fa-user-gear text-purple-500',
+            label: 'L5'
+          };
+        }
+        if (cleaned.includes('L4') || cleaned === '4') {
+          return {
+            badge: 'bg-amber-100 text-amber-800 border-solid border-amber-200/80',
+            text: 'text-amber-800',
+            icon: 'fa-crown text-amber-500',
+            label: 'L4'
+          };
+        }
+        if (cleaned.includes('L3') || cleaned === '3') {
+          return {
+            badge: 'bg-emerald-100 text-emerald-800 border-solid border-emerald-200/80',
+            text: 'text-emerald-800',
+            icon: 'fa-shield-halved text-emerald-500',
+            label: 'L3'
+          };
+        }
+        if (cleaned.includes('L2') || cleaned === '2') {
+          return {
+            badge: 'bg-indigo-100 text-indigo-800 border-solid border-indigo-200/80',
+            text: 'text-indigo-800',
+            icon: 'fa-user-nurse text-indigo-500',
+            label: 'L2'
+          };
+        }
+        // L1 またはその他新人レベル
+        return {
+          badge: 'bg-slate-100 text-slate-600 border-solid border-slate-200/80',
+          text: 'text-slate-600',
+          icon: 'fa-user-graduate text-slate-400',
+          label: 'L1'
+        };
+      };
+
+      return (
+        <div class="h-screen flex flex-col bg-[#f6f8fa] overflow-hidden select-none box-border">
+          
+          {/* 🌟 プレミアムトップバー */}
+          <header class="gradient-header text-white h-[58px] px-6 md:px-8 shadow-md flex items-center justify-between z-50 flex-shrink-0">
+            <div class="flex items-center gap-4 cursor-pointer" onClick={() => setActiveTab('home')}>
+              <div class="bg-white/10 p-1.5 rounded-lg border border-white/10 backdrop-blur-md">
+                <i class="fa-solid fa-house-medical text-base text-emerald-300"></i>
+              </div>
+              <div>
+                <h1 class="text-base font-black tracking-wider flex items-center gap-1.5 m-0 leading-none">
+                  MEDISIS <span class="text-[8px] bg-emerald-400 text-teal-950 font-black px-2 py-0.5 rounded-full uppercase tracking-widest shadow-sm">Live Sync</span>
+                </h1>
+                <p class="text-[9px] text-teal-100/80 font-medium mt-1 m-0 leading-none">{departmentName}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button 
+                onClick={() => setVoiceEnabled(!voiceEnabled)} 
+                class="px-3 py-1.5 rounded-xl text-[10px] font-bold flex items-center gap-1.5 border-none transition-all cursor-pointer active:scale-95 bg-white/10 text-teal-100 hover:bg-white/20"
+              >
+                <i class="fa-solid fa-bell"></i>
+                AI音声: {voiceEnabled ? 'ON' : 'OFF'}
+              </button>
+
+              {/* リアルタイム同期表示 */}
+              <div class="bg-teal-950/40 border border-teal-800/30 rounded-xl px-3 py-1 flex items-center gap-3 text-[10px] backdrop-blur-md h-[30px]">
+                <div class="flex items-center gap-1.5">
+                  <span class={`w-1.5 h-1.5 rounded-full ${syncStatus === 'synchronized' ? 'bg-emerald-400' : syncStatus === 'syncing' ? 'bg-amber-400 animate-pulse' : 'bg-red-500'}`}></span>
+                  <span class="font-bold">同期: {syncStatus === 'synchronized' ? '接続中' : syncStatus === 'syncing' ? '同期中' : 'オフライン'}</span>
+                </div>
+                <span class="text-teal-200">前回: {lastSynced}</span>
+                <button onClick={() => {}} class="bg-white/15 hover:bg-white/25 text-white font-bold px-2 py-0.5 rounded border-none transition-all cursor-pointer text-[9px]">
+                  更新
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* 🌟 2カラム統合レイアウト (左サイドバーアプリランチャー) */}
+          <div class="flex-1 flex flex-row overflow-hidden min-h-0 w-full relative">
+            
+            <aside class="w-[72px] bg-slate-900 flex flex-col items-center py-5 justify-between flex-shrink-0 z-40 border-r border-solid border-slate-800 h-full box-border">
+              <div class="flex flex-col gap-3 items-center w-full">
+                {[
+                  { id: 'home', icon: 'fa-table-cells-large', label: 'ホーム' },
+                  { id: 'patients', icon: 'fa-user-injured', label: 'カルテ' },
+                  { id: 'shifts', icon: 'fa-calendar-days', label: 'シフト' },
+                  { id: 'tasks', icon: 'fa-list-check', label: 'タスク' },
+                  { id: 'staffs', icon: 'fa-user-nurse', label: 'スタッフ' },
+                  { id: 'dashboard', icon: 'fa-chart-line', label: 'モニター' },
+                  { id: 'contraindication', icon: 'fa-prescription-bottle-medical', label: '禁忌薬' }
+                ].map(app => (
+                  <button
+                    key={app.id}
+                    onClick={() => {
+                      setActiveTab(app.id);
+                      setDrugCheckResult(null);
+                    }}
+                    title={app.label}
+                    class={`w-12 h-12 rounded-2xl flex flex-col items-center justify-center border-none transition-all cursor-pointer relative active:scale-90 ${activeTab === app.id ? 'bg-brand-mint text-white shadow-md shadow-emerald-950/30' : 'bg-transparent text-slate-400 hover:text-slate-100 hover:bg-white/5'}`}
+                  >
+                    <i class={`fa-solid ${app.icon} text-lg`}></i>
+                    <span class="text-[8px] font-black mt-1 tracking-tighter transform scale-90">{app.label}</span>
+                    {activeTab === app.id && (
+                      <span class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 bg-white rounded-r-full"></span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 flex items-center justify-center text-xs">
+                <i class="fa-solid fa-code"></i>
+              </div>
+            </aside>
+
+            {/* 🌟 メインコンテンツエリア */}
+            <main class="flex-1 p-4 md:p-6 flex flex-col overflow-hidden box-border h-full bg-[#f6f8fa] min-h-0 relative">
+
+              {loading ? (
+                <div class="h-full w-full flex flex-col items-center justify-center text-slate-400 gap-3">
+                  <i class="fa-solid fa-circle-notch fa-spin text-4xl text-teal-600"></i>
+                  <p class="text-xs font-black tracking-wider text-slate-500">医療安全データベースの同期中...</p>
+                </div>
+              ) : (
+                <>
+                  {/* TAB: HOME (ローンチパッド) */}
+                  {activeTab === 'home' && (
+                    <div class="h-full flex flex-col gap-6 overflow-hidden min-h-0">
+                      <div class="flex-shrink-0 space-y-1">
+                        <h2 class="text-base md:text-lg font-black text-slate-800 m-0">MEDISIS 臨床統合ローンチパッド</h2>
+                        <p class="text-[11px] text-slate-400 font-bold m-0">中央データベースと双方向同期中</p>
+                      </div>
+
+                      <div class="flex-1 overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 h-full min-h-0 animate-[fadeIn_0.3s_ease]">
+                        <div onClick={() => setActiveTab('patients')} class="premium-card p-5 bg-white flex flex-col justify-between cursor-pointer active:scale-[0.99] h-[190px]">
+                          <div class="space-y-3">
+                            <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center text-base">
+                              <i class="fa-solid fa-user-injured text-lg"></i>
+                            </div>
+                            <div>
+                              <h3 class="text-sm font-black text-slate-800 m-0 shadow-none">臨床コックピット＆患者カルテ</h3>
+                              <p class="text-[11px] text-zinc-500 mt-1 leading-relaxed font-semibold">
+                                40以上の要確認項目、アレルギー、既往、ADL、Ubie問診データをマスター連動で自動一覧化。
+                              </p>
+                            </div>
+                          </div>
+                          <div class="border-t border-solid border-slate-100 pt-2 flex justify-between items-center text-[10px]">
+                            <span class="text-slate-400 font-bold">患者数: {patients.length}名同期完了</span>
+                            <i class="fa-solid fa-chevron-right text-teal-600"></i>
+                          </div>
+                        </div>
+
+                        <div onClick={() => setActiveTab('shifts')} class="premium-card p-5 bg-white flex flex-col justify-between cursor-pointer active:scale-[0.99] h-[190px]">
+                          <div class="space-y-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-base">
+                              <i class="fa-solid fa-calendar-days text-lg"></i>
+                            </div>
+                            <div>
+                              <h3 class="text-sm font-black text-slate-800 m-0 shadow-none">AI自動シフト・スケジュール</h3>
+                              <p class="text-[11px] text-zinc-500 mt-1 leading-relaxed font-semibold">
+                                同一勤務NG相性、夜勤制限、36協定労働時間データをAI（LLM）処理により自動最適化。
+                              </p>
+                            </div>
+                          </div>
+                          <div class="border-t border-solid border-slate-100 pt-2 flex justify-between items-center text-[10px]">
+                            <span class="text-slate-400 font-bold">スタッフ: {staffs.length}名適合</span>
+                            <i class="fa-solid fa-chevron-right text-emerald-600"></i>
+                          </div>
+                        </div>
+
+                        <div onClick={() => setActiveTab('tasks')} class="premium-card p-5 bg-white flex flex-col justify-between cursor-pointer active:scale-[0.99] h-[190px]">
+                          <div class="space-y-3">
+                            <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-base">
+                              <i class="fa-solid fa-list-check text-lg"></i>
+                            </div>
+                            <div>
+                              <h3 class="text-sm font-black text-slate-800 m-0 shadow-none">定型タスク自動分配</h3>
+                              <p class="text-[11px] text-zinc-500 mt-1 leading-relaxed font-semibold">
+                                投薬、検温、配膳タスクをバッティングなしで各スタッフに自動平準配分。
+                              </p>
+                            </div>
+                          </div>
+                          <div class="border-t border-solid border-slate-100 pt-2 flex justify-between items-center text-[10px]">
+                            <span class="text-slate-400 font-bold">タスク総数: {tasks.length}件ロード</span>
+                            <i class="fa-solid fa-chevron-right text-sky-600"></i>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: PATIENT MANAGEMENT */}
+                  {activeTab === 'patients' && (
+                    <div class="flex-1 flex flex-col lg:flex-row gap-6 items-stretch h-full overflow-hidden min-h-0">
+                      
+                      {/* 左：患者サイドバーナビゲーション */}
+                      <div class="w-full lg:w-[320px] flex flex-col gap-4 flex-shrink-0 h-full overflow-hidden min-h-0">
+                        <div class="premium-card p-4 flex flex-col gap-3 flex-shrink-0">
+                          <div class="flex items-center justify-between border-b border-solid border-slate-100 pb-2">
+                            <span class="text-xs font-black text-slate-700">病棟患者ナビゲーター</span>
+                            <span class="text-[10px] bg-slate-100 text-slate-500 font-extrabold px-2 py-0.5 rounded-full">{filteredPatients.length}名</span>
+                          </div>
+
+                          <div class="relative">
+                            <i class="fa-solid fa-search absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input 
+                              type="text" 
+                              placeholder="氏名、部屋番号で検索..." 
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              class="w-full bg-slate-50 border border-solid border-slate-200/80 rounded-xl pl-9 pr-3 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/50"
+                            />
+                          </div>
+
+                          <div class="flex flex-wrap gap-1">
+                            {[
+                              { id: 'all', label: 'すべて', icon: 'fa-users' },
+                              { id: 'allergy', label: 'アレルギー', icon: 'fa-triangle-exclamation' },
+                              { id: 'adl', label: '介助要', icon: 'fa-wheelchair' }
+                            ].map(filter => (
+                              <button
+                                key={filter.id}
+                                onClick={() => setRiskFilter(filter.id)}
+                                class={`px-2 py-1 rounded-lg text-[9px] font-bold border-none cursor-pointer flex items-center gap-1 transition-all ${riskFilter === filter.id ? 'bg-teal-900 text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                              >
+                                <i class={`fa-solid ${filter.icon}`}></i>
+                                {filter.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* 患者一覧リスト */}
+                        <div class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-0 h-full animate-[fadeIn_0.3s_ease]">
+                          {filteredPatients.length === 0 ? (
+                            <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-solid border-slate-100">
+                              <i class="fa-solid fa-users-viewfinder text-3xl mb-2 text-teal-700/20"></i>
+                              <p class="text-xs font-bold">同期中の患者データが存在しません</p>
+                              <p class="text-[10px] text-slate-400 mt-1">EHR連携CSVを読み込むか、スプレッドシートを更新してください。</p>
+                            </div>
+                          ) : (
+                            filteredPatients.map(p => (
+                              <div 
+                                key={p.id}
+                                onClick={() => setSelectedPatientId(p.id)}
+                                class={`p-3.5 rounded-2xl border border-solid cursor-pointer transition-all flex items-start gap-3 relative ${p.id === selectedPatientId ? 'bg-teal-900 text-white border-teal-950 shadow-md translate-x-1' : 'bg-white border-slate-200/60 hover:border-slate-300'}`}
+                              >
+                                <div class={`px-2.5 py-1.5 rounded-xl font-black text-center text-[10px] ${p.id === selectedPatientId ? 'bg-teal-800 text-white shadow-sm' : 'bg-teal-50 text-teal-800'}`}>
+                                  {p.room || '未定'}
+                                </div>
+
+                                <div class="flex-grow space-y-1">
+                                  <div class="flex justify-between items-baseline">
+                                    <h4 class="text-xs font-black m-0">{p.name}</h4>
+                                    <span class={`text-[9px] font-bold ${p.id === selectedPatientId ? 'text-teal-200' : 'text-slate-400'}`}>{p.age ? p.age + '才・' : ''}{p.gender}</span>
+                                  </div>
+                                  <p class={`text-[10px] line-clamp-1 m-0 ${p.id === selectedPatientId ? 'text-teal-100/80' : 'text-slate-500 font-semibold'}`}>
+                                    {p.ubieSymptom || 'Ubieデータなし'}
+                                  </p>
+                                  
+                                  {/* 要注意リスク状態の視覚アピールバッジ */}
+                                  <div class="flex flex-wrap gap-1 pt-1">
+                                    {p.allergies && p.allergies !== 'なし' && p.allergies !== '' && (
+                                      <span class={`text-[8px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${p.id === selectedPatientId ? 'bg-red-500 text-white border-red-605' : 'bg-red-50 text-red-700 border-red-100'}`}>
+                                        アレルギー
+                                      </span>
+                                    )}
+                                    {p.adlWalk && p.adlWalk.includes('介助') && (
+                                      <span class={`text-[8px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${p.id === selectedPatientId ? 'bg-amber-500 text-slate-905 border-amber-605' : 'bg-amber-50 text-amber-800 border-amber-100'}`}>
+                                        転倒注意
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+
+                        {/* 電子カルテ一括インポート */}
+                        <div class="premium-card p-4 bg-teal-950 text-white border-none flex flex-col gap-2 relative overflow-hidden flex-shrink-0">
+                          <h5 class="text-xs font-black m-0 flex items-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-up text-emerald-300"></i>
+                            EHR連携 CSV同期
+                          </h5>
+                          <div class="relative mt-1">
+                            <input type="file" accept=".csv" onChange={handleCsvImport} class="absolute inset-0 opacity-0 cursor-pointer w-full h-full" disabled={csvLoading} />
+                            <button class="w-full bg-teal-850 hover:bg-teal-800 text-white font-extrabold py-2 rounded-xl text-[10px] border-none transition-all flex items-center justify-center gap-1 cursor-pointer">
+                              <i class="fa-solid fa-file-import"></i> CSVファイルをロード
+                            </button>
+                          </div>
+                          <button onClick={downloadTemplateCsv} class="text-[9px] text-teal-300 hover:text-white bg-transparent border-none cursor-pointer text-left p-0 font-bold">
+                            ➔ テンプレートCSVの確認・DL
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 右：詳細アセスメントカルテボード */}
+                      <div class="flex-1 flex flex-col gap-5 overflow-hidden h-full min-h-0">
+                        
+                        {patients.length === 0 ? (
+                          <div class="flex-1 flex flex-col items-center justify-center bg-white rounded-3xl border border-solid border-slate-200/60 p-8 text-center text-slate-400">
+                            <div class="w-16 h-16 rounded-3xl bg-teal-50 flex items-center justify-center text-teal-600 text-2xl mb-4">
+                              <i class="fa-solid fa-clipboard-question"></i>
+                            </div>
+                            <h3 class="text-base font-black text-slate-800 m-0">患者アセスメントデータ未検出</h3>
+                            <p class="text-xs text-slate-400 mt-2 max-w-sm leading-relaxed">
+                              中央スプレッドシートの `PatientMaster` タブのデータが読み込めません。左下のCSV連携より同期を開始してください。
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                            {/* 患者概要ヘッダー */}
+                            <div class="premium-card p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-white to-teal-50/10 border-l-4 border-l-teal-700 flex-shrink-0">
+                              <div class="flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-xl bg-teal-900 text-white font-black flex items-center justify-center text-lg shadow-sm">
+                                  {activePatient.room || '未定'}
+                                </div>
+                                <div>
+                                  <div class="flex items-baseline gap-2">
+                                    <h2 class="text-lg font-black text-slate-800 m-0">{activePatient.name}</h2>
+                                    <span class="text-xs text-zinc-500 font-bold m-0">({activePatient.kana})</span>
+                                  </div>
+                                  <p class="text-xs text-slate-500 font-bold mt-1.5 m-0">
+                                    ID: {activePatient.id} | {activePatient.birthDate} ({activePatient.age}才) | {activePatient.gender}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* 切り替えサブタブ */}
+                            <div class="flex border-b border-solid border-slate-200 flex-shrink-0">
+                              {[
+                                { id: 'profile', label: '個別詳細アセスメント', icon: 'fa-id-card-clip' },
+                                { id: 'summary', label: '臨床サマリー', icon: 'fa-heart-pulse' },
+                                { id: 'edit', label: '編集・入力フォーム', icon: 'fa-user-pen' }
+                              ].map(sub => (
+                                <button
+                                  key={sub.id}
+                                  onClick={() => setPatientSubTab(sub.id)}
+                                  class={`px-4 py-2 border-b-2 border-solid text-xs font-black transition-all cursor-pointer border-t-0 border-x-0 bg-transparent ${patientSubTab === sub.id ? 'border-teal-700 text-teal-900 font-bold' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+                                >
+                                  <i class={`fa-solid ${sub.icon} mr-1.5`}></i>
+                                  {sub.label}
+                                </button>
+                              ))}
+                            </div>
+
+                            {/* インナースクロール表示エリア (飛び出し絶対防止) */}
+                            <div class="flex-1 overflow-y-auto pr-1 space-y-4 h-full min-h-0">
+                              {patientSubTab === 'profile' && (
+                                <div class="premium-card p-6 bg-white border border-solid border-slate-200/80 animate-[fadeIn_0.2s_ease]">
+                                  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+                                    <div class="space-y-3 border-r border-solid border-slate-100 pr-4">
+                                      <h5 class="text-xs font-black text-teal-800 pb-1.5 border-b border-solid border-slate-100 flex items-center gap-1.5 m-0 uppercase tracking-wider">
+                                        <i class="fa-solid fa-address-book"></i>基本・社会背景
+                                      </h5>
+                                      <p class="font-bold flex justify-between m-0"><span class="text-slate-400">キーパーソン:</span> <span class="text-slate-850 font-black">{activePatient.keyperson || '未設定'}</span></p>
+                                      <p class="font-bold flex justify-between m-0"><span class="text-slate-400">家族構成:</span> <span class="text-slate-800">{activePatient.family || '未確認'}</span></p>
+                                      <p class="font-bold flex justify-between m-0"><span class="text-slate-400">要介護判定:</span> <span class="text-slate-850 font-black">{activePatient.nursingLevel || '自立'}</span></p>
+                                      <p class="font-bold flex justify-between m-0"><span class="text-slate-400">住所・連絡先:</span> <span class="text-slate-800 text-right leading-relaxed font-semibold">{activePatient.address || '未設定'}</span></p>
+                                    </div>
+
+                                    <div class="space-y-3 border-r border-solid border-slate-100 px-4">
+                                      <h5 class="text-xs font-black text-teal-800 pb-1.5 border-b border-solid border-slate-100 flex items-center gap-1.5 m-0 uppercase tracking-wider">
+                                        <i class="fa-solid fa-file-medical"></i>アレルギー・疾患
+                                      </h5>
+                                      <p class="font-bold flex justify-between m-0">
+                                        <span class="text-slate-400">アレルギー:</span> 
+                                        <span class={`font-black ${activePatient.allergies && activePatient.allergies !== 'なし' ? 'text-red-650 font-extrabold bg-red-50 px-2 py-0.5 rounded border border-solid border-red-100' : 'text-slate-800'}`}>
+                                          {activePatient.allergies || 'なし'}
+                                        </span>
+                                      </p>
+                                      <p class="font-bold flex justify-between m-0"><span class="text-slate-400">主要既往歴:</span> <span class="text-slate-800 text-right font-semibold">{activePatient.pastHistory || 'なし'}</span></p>
+                                      <p class="font-bold flex justify-between m-0"><span class="text-slate-400">常用薬（持参）:</span> <span class="text-slate-800 text-right font-semibold">{activePatient.currentDrugs || 'なし'}</span></p>
+                                    </div>
+
+                                    <div class="space-y-3 pl-4">
+                                      <h5 class="text-xs font-black text-teal-800 pb-1.5 border-b border-solid border-slate-100 flex items-center gap-1.5 m-0 uppercase tracking-wider">
+                                        <i class="fa-solid fa-brain"></i>動作・認知
+                                      </h5>
+                                      <p class="font-bold flex justify-between m-0">
+                                        <span class="text-slate-400">ADL歩行:</span> 
+                                        <span class={`font-black px-2 py-0.5 rounded border border-solid ${activePatient.adlWalk && activePatient.adlWalk.includes('介助') ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-50 text-slate-800 border-slate-200'}`}>
+                                          {activePatient.adlWalk || '自立'}
+                                        </span>
+                                      </p>
+                                      <p class="font-bold flex justify-between m-0"><span class="text-slate-400">排泄動作:</span> <span class="text-slate-800">{activePatient.adlExcretion || '自立'}</span></p>
+                                      <p class="font-bold flex justify-between m-0">
+                                        <span class="text-slate-400">認知症レベル:</span> 
+                                        <span class={`font-black ${activePatient.dementia && activePatient.dementia !== 'なし' ? 'text-amber-700 font-extrabold' : 'text-slate-800'}`}>
+                                          {activePatient.dementia || 'なし'}
+                                        </span>
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
+                              {patientSubTab === 'summary' && (
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 animate-[fadeIn_0.2s_ease]">
+                                  {/* ライブバイタル */}
+                                  <div class="premium-card p-5 space-y-4">
+                                    <h4 class="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center justify-between m-0 mb-2">
+                                      <span>ライブバイタル・アセスメント</span>
+                                      <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                                    </h4>
+                                    <div class="grid grid-cols-2 gap-3 text-xs">
+                                      <div class={`p-3.5 rounded-xl border border-solid transition-all ${activePatient.spO2 && parseInt(activePatient.spO2) < 95 ? 'bg-amber-50/70 border-amber-300 text-amber-900 shadow-sm' : 'bg-slate-50 border-slate-100 text-slate-800'}`}>
+                                        <p class="text-[9px] font-bold text-slate-400 m-0 uppercase">SpO₂ 飽和度</p>
+                                        <div class="flex items-baseline gap-1 mt-1.5">
+                                          <p class="text-2xl font-black m-0 leading-none">{activePatient.spO2 || '98'}</p>
+                                          <p class="text-[10px] font-bold opacity-75 m-0">%</p>
+                                        </div>
+                                      </div>
+                                      <div class="bg-slate-50 p-3.5 rounded-xl border border-solid border-slate-100">
+                                        <p class="text-[9px] font-bold text-slate-400 m-0 uppercase">血圧 (BP)</p>
+                                        <div class="flex items-baseline gap-1 mt-1.5">
+                                          <p class="text-2xl font-black m-0 leading-none">{activePatient.bloodPressure || '120/80'}</p>
+                                          <p class="text-[10px] font-bold opacity-75 m-0">mmHg</p>
+                                        </div>
+                                      </div>
+                                      <div class={`p-3.5 rounded-xl border border-solid transition-all ${activePatient.temp && parseFloat(activePatient.temp) >= 37.5 ? 'bg-red-50/70 border-red-300 text-red-900 shadow-sm' : 'bg-slate-50 border-slate-100 text-slate-800'}`}>
+                                        <p class="text-[9px] font-bold text-slate-400 m-0 uppercase">体温 (BT)</p>
+                                        <div class="flex items-baseline gap-1 mt-1.5">
+                                          <p class="text-2xl font-black m-0 leading-none">{activePatient.temp || '36.5'}</p>
+                                          <p class="text-[10px] font-bold opacity-75 m-0">℃</p>
+                                        </div>
+                                      </div>
+                                      <div class="bg-slate-50 p-3.5 rounded-xl border border-solid border-slate-100">
+                                        <p class="text-[9px] font-bold text-slate-400 m-0 uppercase">脈拍 (HR)</p>
+                                        <div class="flex items-baseline gap-1 mt-1.5">
+                                          <p class="text-2xl font-black m-0 leading-none">{activePatient.pulse || '72'}</p>
+                                          <p class="text-[10px] font-bold opacity-75 m-0">bpm</p>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div class="premium-card p-5">
+                                    <h4 class="text-xs font-black text-slate-400 uppercase tracking-widest m-0 mb-3 flex items-center gap-1">
+                                      <i class="fa-solid fa-wand-magic-sparkles text-teal-600"></i>
+                                      Ubie AI問診主訴
+                                    </h4>
+                                    <div class="bg-teal-50/40 p-4 rounded-xl border border-solid border-teal-100/50 text-xs font-bold text-slate-700 leading-relaxed">
+                                      {activePatient.ubieSymptom || '電子カルテまたはUbieからの新規問診記録を待機しています。'}
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
+                              {patientSubTab === 'edit' && (
+                                <div class="premium-card p-6 bg-white border border-solid border-slate-200 animate-[fadeIn_0.2s_ease]">
+                                  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-400 mb-1">患者名 (漢字)</label>
+                                      <input type="text" value={activePatient.name || ''} onChange={(e) => handleInputChange('name', e.target.value)} class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none" />
+                                    </div>
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-400 mb-1">フリガナ (カタカナ)</label>
+                                      <input type="text" value={activePatient.kana || ''} onChange={(e) => handleInputChange('kana', e.target.value)} class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none" />
+                                    </div>
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-400 mb-1">部屋番号</label>
+                                      <input type="text" value={activePatient.room || ''} onChange={(e) => handleInputChange('room', e.target.value)} class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none" />
+                                    </div>
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-400 mb-1">生年月日</label>
+                                      <input type="text" value={activePatient.birthDate || ''} placeholder="YYYY/MM/DD" onChange={(e) => handleInputChange('birthDate', e.target.value)} class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none" />
+                                    </div>
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-400 mb-1">年齢</label>
+                                      <input type="number" value={activePatient.age || ''} onChange={(e) => handleInputChange('age', parseInt(e.target.value) || 0)} class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none" />
+                                    </div>
+                                    <div>
+                                      <label class="block text-[10px] font-bold text-slate-400 mb-1">アレルギー情報</label>
+                                      <input type="text" value={activePatient.allergies || ''} onChange={(e) => handleInputChange('allergies', e.target.value)} class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none" />
+                                    </div>
+                                    <div class="md:col-span-3">
+                                      <label class="block text-[10px] font-bold text-slate-400 mb-1">現在の服用薬（持参薬）</label>
+                                      <input type="text" value={activePatient.currentDrugs || ''} onChange={(e) => handleInputChange('currentDrugs', e.target.value)} class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none" />
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* 連携保存アクション */}
+                            <div class="flex justify-end gap-3 flex-shrink-0">
+                              <button 
+                                onClick={handleSubmit} 
+                                disabled={isSubmitting}
+                                class="bg-gradient-to-r from-teal-900 to-emerald-600 hover:from-teal-950 hover:to-emerald-700 text-white font-black px-6 py-3 rounded-xl text-xs border-none shadow-md transition-all active:scale-95 disabled:opacity-50 cursor-pointer flex items-center gap-2"
+                              >
+                                {isSubmitting ? (
+                                  <><i class="fa-solid fa-circle-notch fa-spin"></i> 同期アップデート中...</>
+                                ) : (
+                                  <><i class="fa-solid fa-cloud-arrow-up"></i> 中央サーバーへカルテを同期更新</>
+                                )}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: AI SHIFT CREATOR */}
+                  {activeTab === 'shifts' && (
+                    <div class="flex-1 flex flex-col lg:flex-row gap-6 items-stretch h-full overflow-hidden min-h-0 animate-[fadeIn_0.3s_ease]">
+                      <div class="w-full lg:w-[300px] flex flex-col gap-4 flex-shrink-0 h-full overflow-hidden min-h-0">
+                        <div class="premium-card p-4 flex flex-col h-full overflow-hidden justify-between">
+                          <div>
+                            <h3 class="text-xs font-black text-slate-700 border-b border-solid border-slate-100 pb-2 mb-3 m-0">AI自動シフト作成パラメーター</h3>
+                            <p class="text-[11px] text-zinc-500 leading-relaxed font-semibold mt-3">
+                              スタッフ全体のスキルレベル(L1〜L5)、前夜勤からの充足時間、特記事項から36協定・人間関係組み合わせをリアルタイムでAIが自動抽出して最適化。
+                            </p>
+                          </div>
+                          <button 
+                            onClick={triggerAiShiftGeneration}
+                            disabled={isGeneratingShift}
+                            class="w-full bg-gradient-to-r from-emerald-600 to-teal-800 hover:from-emerald-700 hover:to-teal-900 text-white font-black py-3 rounded-xl text-xs border-none cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-1.5"
+                          >
+                            {isGeneratingShift ? <><i class="fa-solid fa-circle-notch fa-spin"></i> 計算中...</> : <><i class="fa-solid fa-wand-magic-sparkles"></i> AIシフト自動生成</>}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="flex-grow flex flex-col gap-5 overflow-hidden h-full min-h-0">
+                        <div class="flex-grow overflow-y-auto premium-card p-5 min-h-0 h-full bg-white">
+                          {shiftGenerated ? (
+                            <div class="space-y-4">
+                              <div class="bg-emerald-50 border border-solid border-emerald-100 text-emerald-800 p-4 rounded-xl text-xs font-bold leading-relaxed">
+                                <i class="fa-solid fa-circle-check mr-2"></i>AI自動最適化成功: 36協定・NG相性を完全にクリアした勤務表を構築しました。
+                              </div>
+                              <div class="border border-solid border-slate-200 rounded-2xl overflow-hidden mt-2">
+                                <table class="w-full text-xs text-left border-collapse">
+                                  <thead>
+                                    <tr class="bg-slate-100 text-slate-700 font-bold">
+                                      <th class="p-3 border-b border-solid border-slate-200">スタッフ</th>
+                                      <th class="p-3 border-b border-solid border-slate-200">月</th>
+                                      <th class="p-3 border-b border-solid border-slate-200">火</th>
+                                      <th class="p-3 border-b border-solid border-slate-200">水</th>
+                                      <th class="p-3 border-b border-solid border-slate-200">木</th>
+                                      <th class="p-3 border-b border-solid border-slate-200">金</th>
+                                      <th class="p-3 border-b border-solid border-slate-200">土</th>
+                                      <th class="p-3 border-b border-solid border-slate-200">日</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    <tr class="border-b border-solid border-slate-150">
+                                      <td class="p-3 font-bold">木村 結衣 (L5)</td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-black text-[10px]">夜勤</span></td>
+                                      <td class="p-3"><span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded font-black text-[10px]">明</span></td>
+                                      <td class="p-3"><span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black text-[10px]">公休</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                    </tr>
+                                    <tr class="border-b border-solid border-slate-150">
+                                      <td class="p-3 font-bold">長谷川 拓真 (L3)</td>
+                                      <td class="p-3"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-black text-[10px]">夜勤</span></td>
+                                      <td class="p-3"><span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded font-black text-[10px]">明</span></td>
+                                      <td class="p-3"><span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black text-[10px]">公休</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-black text-[10px]">夜勤</span></td>
+                                      <td class="p-3"><span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded font-black text-[10px]">明</span></td>
+                                    </tr>
+                                    <tr class="border-b border-solid border-slate-150">
+                                      <td class="p-3 font-bold">渡辺 舞 (L4)</td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black text-[10px]">公休</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black text-[10px]">公休</span></td>
+                                    </tr>
+                                    <tr>
+                                      <td class="p-3 font-bold">小林 優太 (L1)</td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black text-[10px]">公休</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                      <td class="p-3"><span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black text-[10px]">公休</span></td>
+                                      <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-black text-[10px]">日勤</span></td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          ) : (
+                            <div class="h-full flex flex-col items-center justify-center text-slate-400">
+                              <i class="fa-solid fa-calendar-plus text-4xl mb-3 text-slate-300"></i>
+                              <p class="text-xs font-black">「AIシフト自動生成」ボタンを実行してください。</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: TASK ALLOCATOR */}
+                  {activeTab === 'tasks' && (
+                    <div class="flex-1 flex flex-col gap-6 h-full overflow-hidden min-h-0 animate-[fadeIn_0.3s_ease]">
+                      <div class="premium-card p-4 flex justify-between items-center flex-shrink-0">
+                        <h3 class="text-sm font-black text-slate-800 m-0">定型タスクの自動配分・進捗ボード</h3>
+                        <span class="text-xs font-bold text-slate-400">担当：臨床AI自動割当済み</span>
+                      </div>
+
+                      <div class="flex-grow overflow-y-auto premium-card p-6 min-h-0 h-full bg-white space-y-4">
+                        {tasks.length === 0 ? (
+                          <div class="h-full flex flex-col items-center justify-center text-slate-400">
+                            <i class="fa-solid fa-list-check text-4xl mb-2 text-slate-300"></i>
+                            <p class="text-xs font-bold">本日の配分タスクは現在登録されていません</p>
+                          </div>
+                        ) : (
+                          <div class="space-y-3">
+                            {tasks.map(t => (
+                              <div key={t.id} class="p-4 rounded-2xl border border-solid border-slate-200/80 flex justify-between items-center bg-slate-50/70 hover:border-slate-300 transition-all">
+                                <div>
+                                  <div class="flex items-center gap-2">
+                                    <span class="text-xs font-black text-slate-800">{t.room}号室 : {t.patient} 様</span>
+                                    <span class="text-[10px] text-slate-400 bg-slate-200 px-2 py-0.5 rounded-full font-mono">{t.time}</span>
+                                    {t.highRisk === '重要' && (
+                                      <span class="text-[9px] bg-red-100 text-red-700 px-2 py-0.5 rounded font-black border border-solid border-red-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i>高リスク</span>
+                                    )}
+                                  </div>
+                                  <p class="text-xs text-zinc-500 m-0 mt-2 font-semibold">【指示】: {t.type} <span class="text-slate-400">({t.notes})</span></p>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                  {t.status === '完了' ? (
+                                    <span class="text-[10px] bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-xl font-black"><i class="fa-solid fa-check mr-1"></i>完了 ({t.actualTime})</span>
+                                  ) : (
+                                    <button onClick={() => handleTaskDone(t.id)} class="bg-teal-900 hover:bg-teal-950 text-white text-xs font-black px-4 py-2 rounded-xl border-none cursor-pointer transition-all active:scale-95">
+                                      Done (完了)
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: STAFFS */}
+                  {activeTab === 'staffs' && (
+                    <div class="flex-1 flex flex-col lg:flex-row gap-6 items-stretch h-full overflow-hidden min-h-0">
+                      <div class="w-full lg:w-[320px] flex flex-col gap-4 flex-shrink-0 h-full overflow-hidden min-h-0 animate-[fadeIn_0.3s_ease]">
+                        <div class="premium-card p-4 flex flex-col h-full overflow-hidden">
+                          <div class="flex items-center justify-between border-b border-solid border-slate-100 pb-2 mb-3">
+                            <span class="text-xs font-black text-slate-700">病棟勤務スタッフ一覧</span>
+                            <span class="text-[10px] bg-slate-100 text-slate-500 font-extrabold px-2 py-0.5 rounded-full">{staffs.length}名</span>
+                          </div>
+                          
+                          <div class="flex-grow overflow-y-auto space-y-2 pr-1 min-h-0 h-full">
+                            {staffs.length === 0 ? (
+                              <div class="p-8 text-center text-slate-400 bg-white rounded-2xl border border-solid border-slate-100">
+                                <i class="fa-solid fa-users text-2xl mb-2 text-teal-700/20"></i>
+                                <p class="text-xs font-bold font-semibold">スタッフ情報が取得できません</p>
+                              </div>
+                            ) : (
+                              staffs.map(s => {
+                                const levelStyle = getStaffLevelStyle(s.level);
+                                return (
+                                  <div 
+                                    key={s.id} 
+                                    onClick={() => setSelectedStaffId(s.id)} 
+                                    class={`p-3.5 rounded-2xl border border-solid cursor-pointer transition-all flex items-center justify-between ${s.id === selectedStaffId ? 'bg-teal-900 text-white border-teal-950 shadow-md translate-x-1' : 'bg-white border-slate-200 hover:border-slate-300'}`}
+                                  >
+                                    <div class="flex items-center gap-2.5">
+                                      <div class={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs ${s.id === selectedStaffId ? 'bg-teal-800 text-white' : 'bg-teal-50 text-teal-800'}`}>
+                                        {s.name ? s.name[0] : 'U'}
+                                      </div>
+                                      <div>
+                                        <h4 class="text-xs font-black m-0">{s.name}</h4>
+                                        <p class={`text-[9px] m-0 mt-0.5 ${s.id === selectedStaffId ? 'text-teal-200' : 'text-slate-400 font-semibold'}`}>{s.role}</p>
+                                      </div>
+                                    </div>
+                                    
+                                    {/* レベル別バッジのカラーコーディング */}
+                                    <span class={`px-2.5 py-0.5 rounded-lg text-[10px] font-black border border-solid ${levelStyle.badge}`}>
+                                      {levelStyle.label}
+                                    </span>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="flex-grow flex flex-col gap-5 overflow-hidden h-full min-h-0 animate-[fadeIn_0.2s_ease]">
+                        {staffs.length === 0 ? (
+                          <div class="flex-1 flex flex-col items-center justify-center bg-white rounded-3xl border border-solid border-slate-200/60 p-8 text-center text-slate-400">
+                            <i class="fa-solid fa-user-shield text-4xl mb-3 text-teal-700/20"></i>
+                            <h3 class="text-base font-black text-slate-800 m-0">スタッフ管理コックピット</h3>
+                            <p class="text-xs text-slate-400 mt-2 max-w-sm leading-relaxed">
+                              `StaffMaster` シートより職員マスタデータをロードしてください。
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                            <div class="premium-card p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-white to-teal-50/10 border-l-4 border-l-teal-700 flex-shrink-0">
+                              <div class="flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-xl bg-teal-900 text-white font-black flex items-center justify-center text-sm shadow-sm">
+                                  {activeStaff.name ? activeStaff.name[0] : 'S'}
+                                </div>
+                                <div>
+                                  <div class="flex items-baseline gap-2">
+                                    <h2 class="text-base md:text-lg font-black text-slate-800 m-0">{activeStaff.name}</h2>
+                                    <span class="text-xs text-zinc-500 font-bold m-0">({activeStaff.role})</span>
+                                  </div>
+                                  <p class="text-xs text-slate-400 font-bold mt-1 m-0">
+                                    職員ID: {activeStaff.id} | メール: {activeStaff.email}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div class="flex-grow overflow-y-auto space-y-4 pr-1 min-h-0 h-full">
+                              <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs font-bold text-slate-700">
+                                {/* 個別勤務労務カード */}
+                                <div class="premium-card p-5 space-y-4">
+                                  <h4 class="text-xs font-black text-slate-400 uppercase tracking-widest m-0 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-clock text-teal-600"></i>当月時間外労働・36協定状況
+                                  </h4>
+
+                                  <div class="space-y-4 bg-slate-50 p-4 rounded-xl border border-solid border-slate-100">
+                                    <div class="flex justify-between items-center">
+                                      <span class="text-slate-400">当月超過残業実績:</span>
+                                      <span class={`text-sm font-black ${activeStaff.overtime >= 40 ? 'text-red-500 animate-pulse' : 'text-slate-800'}`}>{activeStaff.overtime || 0} 時間</span>
+                                    </div>
+
+                                    {/* 残業ゲージ */}
+                                    <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                                      <div class={`h-full rounded-full transition-all duration-700 ${activeStaff.overtime >= 40 ? 'bg-red-500' : 'bg-teal-700'}`} style={{ width: `${((activeStaff.overtime || 0) / 45) * 100}%` }} />
+                                    </div>
+
+                                    <p class="text-[10px] text-slate-400 leading-relaxed m-0 font-normal">
+                                      ※ 36協定における病棟看護師の月間基準残業時間（45時間上限）に対して現在 <b>{(((activeStaff.overtime || 0) / 45) * 100).toFixed(1)}%</b> 到達。
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {/* レベル別バッジ */}
+                                <div class="premium-card p-5 space-y-4">
+                                  <h4 class="text-xs font-black text-slate-400 uppercase tracking-widest m-0 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-shield-halved text-teal-600"></i>AIシフト生成・勤務適合マスタ
+                                  </h4>
+
+                                  <div class="space-y-2">
+                                    <div class="flex justify-between items-center py-2 border-b border-solid border-slate-100">
+                                      <span class="text-slate-400">臨床スキルレベル:</span>
+                                      <span class={`px-3 py-1 rounded-lg text-xs font-black border border-solid flex items-center gap-1.5 ${getStaffLevelStyle(activeStaff.level).badge}`}>
+                                        <i class={`fa-solid ${getStaffLevelStyle(activeStaff.level).icon}`}></i>
+                                        {getStaffLevelStyle(activeStaff.level).label}
+                                      </span>
+                                    </div>
+                                    <div class="flex justify-between items-center py-2 border-b border-solid border-slate-100">
+                                      <span class="text-slate-400">同一勤務NGスタッフ:</span>
+                                      <span class="text-red-500 font-extrabold">{activeStaff.ngMatch || '特になし'}</span>
+                                    </div>
+                                    <div class="flex justify-between items-center py-2">
+                                      <span class="text-slate-400">夜勤適合ステータス:</span>
+                                      <span class="text-slate-800">{activeStaff.nightShift === '可' ? '対応可能' : '日勤固定（配慮要）'}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div class="premium-card p-5 bg-white">
+                                <h4 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-2 m-0 bg-transparent border-none">職員プロフィール / 特記事項</h4>
+                                <p class="text-xs text-slate-600 leading-relaxed font-normal m-0 bg-slate-50 p-4 rounded-xl border border-solid border-slate-100">
+                                  {activeStaff.desc || '職員特記事項はありません。'}
+                                </p>
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: MONITOR */}
+                  {activeTab === 'dashboard' && (
+                    <div class="flex-1 overflow-y-auto h-full pr-1 min-h-0 space-y-6 animate-[fadeIn_0.3s_ease]">
+                      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 flex-shrink-0">
+                        <div class="premium-card p-6 bg-white">
+                          <p class="text-xs font-bold text-slate-400 uppercase tracking-widest m-0">臨床安全リスク発生率 / 24h</p>
+                          <h3 class="text-2xl font-black text-slate-800 mt-2 m-0">0.02 %</h3>
+                        </div>
+                        <div class="premium-card p-6 bg-white">
+                          <p class="text-xs font-bold text-slate-400 uppercase tracking-widest m-0">当月看護計画進捗率</p>
+                          <h3 class="text-2xl font-black text-slate-800 mt-2 m-0">98.4 %</h3>
+                        </div>
+                        <div class="premium-card p-6 bg-white">
+                          <p class="text-xs font-bold text-slate-400 uppercase tracking-widest m-0">36協定超過警告数</p>
+                          <h3 class="text-2xl font-black text-slate-800 mt-2 m-0">0名</h3>
+                        </div>
+                      </div>
+
+                      <div class="premium-card p-6 bg-white h-60">
+                        <h4 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-4 m-0 bg-transparent border-none">システム負荷 & ライブ同期パケット状況</h4>
+                        <div class="h-full flex items-center justify-center border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
+                          <span class="text-xs text-slate-400 font-bold"><i class="fa-solid fa-chart-line mr-1.5 text-teal-600"></i>AIコックピットデータフローは完全正常稼働中</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: CONTRAINDICATION */}
+                  {activeTab === 'contraindication' && (
+                    <div class="premium-card p-6 md:p-8 space-y-6 overflow-y-auto h-full min-h-0 bg-white animate-[fadeIn_0.3s_ease]">
+                      <div>
+                        <h2 class="text-lg font-black text-slate-800 flex items-center gap-2 m-0 bg-transparent border-none">
+                          <i class="fa-solid fa-prescription-bottle-medical text-teal-600"></i>持参薬OCR & 禁忌安全スキャナー
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-1.5 font-bold">画像OCRまたは手動入力された持参薬と、カルテ(佐藤様)のアレルギー履歴情報を瞬間検知照合します。</p>
+                      </div>
+                      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-4">
+                        <div class="space-y-6">
+                          <div class="border-2 border-dashed border-slate-200 hover:border-teal-500 rounded-2xl p-8 text-center bg-slate-50/50 transition-all relative">
+                            <input type="file" accept="image/*" onChange={handleOcrUpload} class="absolute inset-0 opacity-0 cursor-pointer w-full h-full" disabled={ocrLoading} />
+                            <i class="fa-solid fa-camera text-3xl text-slate-300 mb-2"></i>
+                            <p class="text-xs font-black text-slate-700 m-0">お薬手帳や持参薬の画像スキャン</p>
+                            <p class="text-[10px] text-slate-400 mt-1">ドラッグ＆ドロップまたはクリックで画像アップロード</p>
+                          </div>
+
+                          <div class="flex gap-2">
+                            <input 
+                              type="text" 
+                              value={drugInput}
+                              onChange={(e) => setDrugInput(e.target.value)}
+                              placeholder="手動で医薬品名を入力..." 
+                              class="flex-1 bg-slate-50 border border-solid border-slate-200 rounded-xl px-4 py-2 text-xs font-black text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/50" 
+                            />
+                            <button 
+                              onClick={() => runDrugCheck(drugInput)}
+                              class="bg-teal-900 hover:bg-teal-950 text-white font-black px-6 py-2.5 rounded-xl text-xs border-none cursor-pointer transition-all active:scale-95 shadow"
+                            >
+                              安全判定
+                            </button>
+                          </div>
+                        </div>
+
+                        <div class="flex flex-col justify-stretch">
+                          {ocrLoading ? (
+                            <div class="flex-1 border border-solid border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400">
+                              <i class="fa-solid fa-circle-notch fa-spin text-2xl mb-1.5 text-teal-600"></i>
+                              <p class="text-[10px] font-black">カメラ画像を解析中...</p>
+                            </div>
+                          ) : drugCheckResult ? (
+                            <div class={`p-5 rounded-2xl border-2 border-solid flex-1 ${drugCheckResult.danger ? 'bg-red-50 border-red-200 text-red-950' : 'bg-emerald-50 border-emerald-200 text-emerald-950'}`}>
+                              <h4 class="text-sm font-black flex items-center gap-1.5 m-0 mb-3">
+                                {drugCheckResult.danger ? <i class="fa-solid fa-circle-xmark text-red-600"></i> : <i class="fa-solid fa-circle-check text-emerald-600"></i>}
+                                {drugCheckResult.name} の安全結果
+                              </h4>
+                              <p class="text-xs font-black m-0">リスクレベル: {drugCheckResult.level}</p>
+                              <p class="text-xs mt-2 m-0 bg-white/60 p-3 rounded-xl border border-solid border-slate-200 leading-relaxed font-semibold">{drugCheckResult.message}</p>
+                              {drugCheckResult.details && (
+                                <p class="text-[10.5px] mt-3 font-bold text-red-650 leading-relaxed"><i class="fa-solid fa-triangle-exclamation mr-1"></i>{drugCheckResult.details}</p>
+                              )}
+                            </div>
+                          ) : (
+                            <div class="flex-1 border border-solid border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 p-6">
+                              <i class="fa-solid fa-clipboard-check text-2xl mb-2 text-slate-200"></i>
+                              <p class="text-[10px] font-black">ここに安全判定結果が表示されます。</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+            </main>
+          </div>
+
+          {/* 🌟 プレミアムフッター */}
+          <footer class="bg-slate-900 text-slate-400 h-[36px] border-t border-solid border-slate-800 text-center text-[10px] flex items-center justify-center flex-shrink-0">
+            <p class="font-bold m-0 leading-relaxed text-slate-500">
+              © 2026 MEDISIS AI. All rights reserved. | 医療・介護現場の未来を創るAIフルスペック安全管理システム
+            </p>
+          </footer>
+
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MEDISIS - 持参薬OCR＆禁忌薬スキャナー</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Noto Sans JP -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-alice: #f0f8ff; 
+      --bg-glass: rgba(255, 255, 255, 0.9);
+      --deep-sea: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      --danger: #ef4444; 
+      --safe: #10b981;
+      --text-main: #1e293b; 
+      --text-sub: #64748b; 
+      --accent: #2563eb;
+    }
+    body {
+      margin: 0; padding: 20px; background: radial-gradient(circle at top left, var(--bg-alice), #dbeafe);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans JP', -apple-system, sans-serif; height: 100vh; width: 100vw;
+      display: flex; justify-content: center; align-items: center; box-sizing: border-box; overflow: hidden;
+    }
+    .dashboard-wrapper {
+      display: grid; grid-template-columns: 1fr; gap: 20px; width: 100%; max-width: 1800px; height: calc(100vh - 40px);
+    }
+    @media (min-width: 1280px) { .dashboard-wrapper { grid-template-columns: 420px 1fr 1.2fr; } }
+    
+    .glass-card {
+      background: var(--bg-glass); backdrop-filter: blur(25px); border-radius: 28px; padding: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.6); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+      display: flex; flex-direction: column; min-height: 0; box-sizing: border-box;
+    }
+    .op-scroll-area { overflow-y: auto; flex-grow: 1; padding-right: 5px; }
+    h1 { font-size: 1.5rem; font-weight: 800; margin: 0 0 25px 0; color: var(--accent); }
+    h2 { font-size: 1rem; font-weight: 700; margin-bottom: 15px; }
+    
+    .field { margin-bottom: 15px; }
+    label { font-size: 0.8rem; font-weight: 700; color: var(--text-sub); display: block; margin-bottom: 6px; }
+    select { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.1); background: #fff; font-size: 1rem; outline: none; cursor: pointer; }
+    .btn-execute { width: 100%; padding: 18px; border-radius: 14px; border: none; background: var(--deep-sea); color: #fff; font-weight: 700; font-size: 1.1rem; cursor: pointer; transition: 0.2s; box-shadow: 0 10px 15px rgba(15, 23, 42, 0.3); }
+    .btn-execute:active { transform: scale(0.97); }
+    
+    .btn-update { 
+      display: none; width: 100%; margin-top: 20px; padding: 15px; border-radius: 12px; 
+      background: var(--safe); color: white; border: none; font-weight: 700; font-size: 1rem;
+      cursor: pointer; transition: 0.2s; box-shadow: 0 5px 10px rgba(16, 185, 129, 0.2);
+    }
+
+    #result-card { margin-top: 25px; border-radius: 20px; padding: 20px; display: none; border-left: 6px solid transparent; animation: slideIn 0.4s ease-out; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .status-safe { background: #f0fdf4; border-color: var(--safe); }
+    .status-danger { background: #fef2f2; border-color: var(--danger); }
+    .res-msg { font-size: 1.2rem; font-weight: 900; display: block; margin-bottom: 15px; }
+    .res-item-line { font-size: 0.9rem; margin-bottom: 8px; border-bottom: 1px solid rgba(0,0,0,0.05); padding-bottom: 5px; font-weight: 700; }
+
+    .chart-section-top { height: 180px; margin-bottom: 30px; }
+    .chart-section-bottom { flex-grow: 1; min-height: 220px; }
+    .kpi-flex { display: flex; align-items: center; justify-content: space-around; height: 100%; }
+    .stat-n-val { font-size: 2.5rem; font-weight: 900; line-height: 1; }
+    .canvas-container { position: relative; width: 100%; height: 100%; }
+
+    .feed-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex-grow: 1; }
+    .feed-item { padding: 15px; border-radius: 16px; background: #fff; margin-bottom: 12px; border-left: 5px solid #ddd; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+    .feed-item.danger { border-color: var(--danger); background: #fff1f2; }
+    .feed-item-time { font-size: 0.7rem; color: var(--text-sub); display: block; }
+    .feed-item-txt { font-weight: 800; font-size: 0.9rem; margin-top: 4px; display: block; }
+  </style>
+</head>
+<body>
+
+<!-- Hybrid Apps Script vs Server Mock Adapter -->
+<script>
+  if (typeof google === 'undefined' || !google.script) {
+    const mockPatients = [
+      "佐藤 一郎 (佐藤1)", 
+      "鈴木 次郎 (鈴木2)", 
+      "高橋 茂 (高橋3)", 
+      "田中 栄美 (田中4)"
+    ];
+    const mockMedicines = [
+      { id: "M01", name: "アスピリン錠 (Aspirin)" },
+      { id: "M02", name: "ワルファリン錠 (Warfarin)" },
+      { id: "M03", name: "ロキソプロフェン (Loxoprofen)" },
+      { id: "M04", name: "イブプロフェン (Ibuprofen)" },
+      { id: "M05", name: "インスリン内服 (Insulin)" },
+      { id: "M06", name: "リドカイン塩酸塩 (Lidocaine)" },
+    ];
+    const patientHistories = {
+      "佐藤 一郎 (佐藤1)": { meds: ["ワルファリン錠 (Warfarin)"], allergy: "ペニシリン" },
+      "鈴木 次郎 (鈴木2)": { meds: ["アスピリン錠 (Aspirin)"], allergy: "なし" },
+      "高橋 茂 (高橋3)": { meds: [], allergy: "ロキソプロフェン" },
+      "田中 栄美 (田中4)": { meds: ["インスリン内服 (Insulin)"], allergy: "なし" },
+    };
+
+    let systemLogs = [
+      { time: "16:15:20", pId: "佐藤1", mName: "ワルファリン ＋ アスピリン", status: "danger" },
+      { time: "15:44:09", pId: "鈴木2", mName: "ロキソプロフェン", status: "safe" },
+      { time: "14:21:55", pId: "高橋3", mName: "ロキソプロフェン (アレルギー該当)", status: "danger" }
+    ];
+
+    window.google = {
+      script: {
+        run: {
+          successHandler: null,
+          withSuccessHandler: function(cb) {
+            this.successHandler = cb;
+            return this;
+          },
+          getPatientList: function() {
+            const handler = google.script.run.successHandler;
+            setTimeout(() => { if (handler) handler(mockPatients); }, 150);
+          },
+          getMedicineList: function() {
+            const handler = google.script.run.successHandler;
+            setTimeout(() => { if (handler) handler(mockMedicines); }, 150);
+          },
+          checkContraindication: function(pId, mIds) {
+            const handler = google.script.run.successHandler;
+            const patient = patientHistories[pId] || { meds: [], allergy: "" };
+            
+            const selectedMeds = mIds.map(id => mockMedicines.find(m => m.id === id)).filter(Boolean);
+            const selectedMedNames = selectedMeds.map(m => m.name);
+
+            let status = "safe";
+            let results = [];
+
+            // Check allergy match
+            selectedMeds.forEach(med => {
+              if (patient.allergy && (med.name.includes(patient.allergy) || patient.allergy.includes(med.name))) {
+                status = "danger";
+                results.push({ name: med.name, status: "danger", message: `患者アレルギー警告 [${patient.allergy}] と完全に一致するため、投与危険です。` });
+              } else {
+                results.push({ name: med.name, status: "safe", message: "安全要件クリア。アレルギー不適合なし。" });
+              }
+            });
+
+            // Check drug-drug interaction (Warfarin + Aspirin is classic dangerous contraindication!)
+            const allMeds = [...selectedMedNames, ...patient.meds];
+            const hasWarfarin = allMeds.some(m => m.includes("ワルファリン") || m.includes("Warfarin"));
+            const hasAspirin = allMeds.some(m => m.includes("アスピリン") || m.includes("Aspirin"));
+            
+            if (hasWarfarin && hasAspirin) {
+              status = "danger";
+              results.push({
+                name: "ワルファリン ＋ アスピリン",
+                status: "danger",
+                message: "【強・絶対禁忌】血液凝固阻害が著しく重なり、脳出血・臓器出血等を引き起こす極めて高い危険。投与厳禁です。"
+              });
+            }
+
+            // NSAID overlaps
+            const hasLox = allMeds.some(m => m.includes("ロキソプロフェン") || m.includes("Loxoprofen"));
+            const hasIbu = allMeds.some(m => m.includes("イブプロフェン") || m.includes("Ibuprofen"));
+            if (hasLox && hasIbu) {
+              status = "danger";
+              results.push({
+                name: "ロキソプロフェン ＋ イブプロフェン",
+                status: "danger",
+                message: "【重複懸念】NSAIDs重複使用。鎮痛効果より消化管粘膜障害および腎障害リスクが並行的に跳ね上がります。"
+              });
+            }
+
+            // Save to logs
+            selectedMedNames.forEach(mName => {
+              systemLogs.unshift({
+                time: new Date().toLocaleTimeString(),
+                pId: pId.split(' ')[0],
+                mName: mName,
+                status: status
+              });
+            });
+
+            setTimeout(() => {
+              if (handler) {
+                handler({
+                  status: status,
+                  results: results,
+                  patientMeds: patient.meds.join(", ") || "なし",
+                  allergy: patient.allergy || "なし"
+                });
+              }
+            }, 200);
+          },
+          updatePatientHistory: function(pId, mIds) {
+            const handler = google.script.run.successHandler;
+            const patient = patientHistories[pId];
+            if (patient) {
+              const names = mIds.map(id => {
+                const m = mockMedicines.find(x => x.id === id);
+                return m ? m.name : "";
+              }).filter(Boolean);
+              patient.meds = [...new Set([...patient.meds, ...names])];
+            }
+            setTimeout(() => {
+              if (handler) handler("患者の服用履歴データベースを同期更新しました。");
+            }, 200);
+          },
+          getDashboardData: function() {
+            const handler = google.script.run.successHandler;
+            const dangerCount = systemLogs.filter(l => l.status === "danger").length;
+            const safeCount = systemLogs.filter(l => l.status === "safe").length;
+            setTimeout(() => {
+              if (handler) {
+                handler({
+                  kpi: { safe: safeCount, danger: dangerCount },
+                  ranking: {
+                    labels: ["ワルファリン併用禁忌", "NSAIDs重複", "アレルギー警告", "その他の疑義"],
+                    data: [dangerCount, Math.max(1, dangerCount - 1), Math.max(0, dangerCount - 2), 0]
+                  },
+                  recentLogs: systemLogs.slice(0, 5)
+                });
+              }
+            }, 150);
+          }
+        }
+      }
+    };
+  }
+</script>
+
+<div class="dashboard-wrapper">
+  <!-- 左カラム: 操作 -->
+  <div class="glass-card">
+    <h1>Med Check Pro <span style="font-size: 0.7rem; vertical-align: middle; background: var(--accent); color: white; padding: 2px 6px; border-radius: 4px; margin-left: 5px;">Evolution</span></h1>
+    <div class="op-scroll-area">
+      <div class="field"><label>Patient (患者選択)</label><select id="pList"><option>Loading...</option></select></div>
+      <div class="field"><label>Medication 1 (処方薬A)</label><select id="mList1"><option value="">選択してください</option></select></div>
+      <div class="field"><label>Medication 2 (処方薬B)</label><select id="mList2"><option value="">なし</option></select></div>
+      <div class="field"><label>Medication 3 (配薬C)</label><select id="mList3"><option value="">なし</option></select></div>
+      <button class="btn-execute" onclick="runScan()">判定を実行する</button>
+
+      <div id="result-card">
+        <span id="res-msg" class="res-msg"></span>
+        <div id="res-items"></div>
+        <button id="btn-auto-register" class="btn-update" onclick="registerToHistory()">この内容で患者履歴を更新</button>
+
+        <div style="font-size: 0.75rem; color: var(--text-sub); margin-top: 15px; border-top: 1px solid rgba(0,0,0,0.1); padding-top: 12px;">
+          <b>現在の服用中履歴:</b> <div id="res-history" style="font-weight:700; color:var(--text-main); margin-bottom:5px;"></div>
+          <b>患者アレルギー:</b> <div id="res-allergy" style="font-weight:700; color:var(--text-main);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 中カラム: 分析 -->
+  <div class="glass-card">
+    <div class="chart-section-top">
+      <h2>📊 Safety Ratio (安全＆リスク検知比率)</h2>
+      <div class="kpi-flex">
+        <div class="canvas-container" style="max-width: 140px; max-height: 140px;"><canvas id="donutChart"></canvas></div>
+        <div style="padding-left: 30px;">
+          <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-sub);">SAFE</div><div class="stat-n-val" style="color: var(--safe);" id="num-safe">0</div>
+          <div style="height: 15px;"></div>
+          <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-sub);">DANGER</div><div class="stat-n-val" style="color: var(--danger);" id="num-danger">0</div>
+        </div>
+      </div>
+    </div>
+    <div class="chart-section-bottom" style="border-top: 1px solid rgba(0,0,0,0.05); padding-top: 20px;">
+      <h2>⚠️ Contraindication Trends (禁忌相互作用検出数)</h2>
+      <div class="canvas-container"><canvas id="barChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 右カラム: ライブフィード -->
+  <div class="glass-card">
+    <h2>🔔 Live Safety Feed (リアルタイム安全検知監視)</h2>
+    <div id="feed-list" class="feed-list">
+      <div style="color: var(--text-sub); font-style: italic; padding: 20px; text-align: center;">Waiting for scans...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let donutChart = null, barChart = null;
+
+  window.onload = () => {
+    // マスターデータの読み込み
+    google.script.run.withSuccessHandler(list => {
+      document.getElementById('pList').innerHTML = list.map(id => `<option value="${id}">${id}</option>`).join('');
+    }).getPatientList();
+    
+    google.script.run.withSuccessHandler(list => {
+      const options = '<option value="">未選択</option>' + list.map(med => `<option value="${med.id}">${med.name}</option>`).join('');
+      ['mList1', 'mList2', 'mList3'].forEach(id => document.getElementById(id).innerHTML = options);
+    }).getMedicineList();
+    
+    setTimeout(updateDash, 500);
+  };
+
+  function runScan() {
+    const pId = document.getElementById('pList').value;
+    const mIds = ['mList1', 'mList2', 'mList3'].map(id => document.getElementById(id).value).filter(v => v !== "");
+    if (mIds.length === 0) { alert("薬品を選択してください"); return; }
+
+    google.script.run.withSuccessHandler(res => {
+      const card = document.getElementById('result-card');
+      const regBtn = document.getElementById('btn-auto-register');
+      card.style.display = 'block';
+
+      if(res.status === 'error') {
+        card.className = 'status-danger';
+        document.getElementById('res-msg').innerText = "⚠️ エラー";
+        document.getElementById('res-items').innerHTML = `<div style="font-size:0.8rem; color:red;">${res.message}</div>`;
+        return;
+      }
+
+      card.className = res.status === 'safe' ? 'status-safe' : 'status-danger';
+      regBtn.style.display = res.status === 'safe' ? 'block' : 'none';
+      document.getElementById('res-msg').innerText = res.status === 'safe' ? '✅ 全て投与承認' : '⚠️ 警告：リスク検知';
+      
+      document.getElementById('res-items').innerHTML = res.results.map(r => `
+        <div class="res-item-line">
+          <span style="color:${r.status === 'safe' ? 'var(--safe)' : 'var(--danger)'}">●</span> ${r.name}: ${r.message}
+        </div>
+      `).join('');
+
+      document.getElementById('res-history').innerText = res.patientMeds || "なし";
+      document.getElementById('res-allergy').innerText = res.allergy || "なし";
+      
+      updateDash();
+    }).checkContraindication(pId, mIds);
+  }
+
+  function registerToHistory() {
+    const pId = document.getElementById('pList').value;
+    const mIds = ['mList1', 'mList2', 'mList3'].map(id => document.getElementById(id).value).filter(v => v !== "");
+    if(!confirm("判定された薬剤を患者の服用履歴へ正式に登録しますか？")) return;
+    
+    const btn = document.getElementById('btn-auto-register');
+    btn.innerText = "登録中...";
+    google.script.run.withSuccessHandler(msg => {
+      alert(msg);
+      btn.style.display = 'none';
+      btn.innerText = "この内容で患者履歴を更新";
+      runScan(); // 再スキャンして最新履歴を反映
+    }).updatePatientHistory(pId, mIds);
+  }
+
+  function updateDash() {
+    google.script.run.withSuccessHandler(data => {
+      document.getElementById('num-safe').innerText = data.kpi.safe;
+      document.getElementById('num-danger').innerText = data.kpi.danger;
+
+      if(donutChart) donutChart.destroy();
+      donutChart = new Chart(document.getElementById('donutChart'), {
+        type: 'doughnut', 
+        data: { 
+          datasets: [{ 
+            data: [data.kpi.safe, data.kpi.danger], 
+            backgroundColor: ['#10b981', '#ef4444'], 
+            borderWidth: 0 
+          }] 
+        },
+        options: { cutout: '80%', maintainAspectRatio: false }
+      });
+
+      if(barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById('barChart'), {
+        type: 'bar', 
+        data: { 
+          labels: data.ranking.labels, 
+          datasets: [{ 
+            data: data.ranking.data, 
+            backgroundColor: '#1e3a8a', 
+            borderRadius: 8, 
+            maxBarThickness: 35 
+          }] 
+        },
+        options: { 
+          responsive: true, 
+          maintainAspectRatio: false, 
+          plugins: { legend: { display: false } }, 
+          scales: { 
+            y: { 
+              beginAtZero: true, 
+              ticks: { stepSize: 1, precision: 0 } 
+            } 
+          } 
+        }
+      });
+
+      const feedList = document.getElementById('feed-list');
+      if (data.recentLogs && data.recentLogs.length > 0) {
+        feedList.innerHTML = data.recentLogs.map(log => `
+          <div class="feed-item ${log.status === 'danger' ? 'danger' : ''}">
+            <span class="feed-item-time">${log.time} | Patient: ${log.pId}</span>
+            <span class="feed-item-txt">${log.mName} をスキャン</span>
+          </div>
+        `).join('');
+      }
+    }).getDashboardData();
+  }
+</script>
+</body>
+</html>
