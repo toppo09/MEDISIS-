@@ -18,8 +18,6 @@
             }
           }
         }
-      }
-    </script>
     <style>
       body {
         font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
@@ -30,33 +28,33 @@
         height: 8px;
       }
       ::-webkit-scrollbar-track {
-        background: #0b0f19;
+        background: #f4fbf9;
       }
       ::-webkit-scrollbar-thumb {
-        background: #1e293b;
+        background: #cbd5e1;
         border-radius: 9px;
       }
       ::-webkit-scrollbar-thumb:hover {
-        background: #14b8a6;
+        background: #0d9488;
       }
       .blur-glow-teal {
         filter: blur(140px);
-        background: radial-gradient(circle, rgba(20,184,166,0.15) 0%, rgba(20,184,166,0) 70%);
+        background: radial-gradient(circle, rgba(16,185,129,0.08) 0%, rgba(16,185,129,0) 70%);
       }
       .blur-glow-indigo {
         filter: blur(140px);
-        background: radial-gradient(circle, rgba(99,102,241,0.12) 0%, rgba(99,102,241,0) 70%);
+        background: radial-gradient(circle, rgba(20,184,166,0.06) 0%, rgba(20,184,166,0) 70%);
       }
       .premium-hover {
         transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .premium-hover:hover {
         transform: translateY(-4px);
-        box-shadow: 0 20px 40px -15px rgba(20, 184, 166, 0.25);
+        box-shadow: 0 20px 40px -15px rgba(13, 148, 136, 0.15);
       }
     </style>
   </head>
-  <body class="bg-[#090d16] text-slate-100 min-h-screen antialiased overflow-x-hidden relative flex flex-col justify-between">
+  <body class="bg-[#f3faf8] text-slate-800 min-h-screen antialiased overflow-x-hidden relative flex flex-col justify-between">
 
     <!-- Decorative Backdrop Blurs -->
     <div class="absolute inset-0 pointer-events-none overflow-hidden z-0">
@@ -68,22 +66,22 @@
     <div class="relative z-10 flex flex-col justify-between min-h-screen flex-1">
       
       <!-- Header Area -->
-      <header class="relative z-25 border-b border-slate-850 bg-[#090d16]/90 backdrop-blur-md px-6 py-5 lg:px-16 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
+      <header class="relative z-25 border-b border-slate-200 bg-white/90 backdrop-blur-md px-6 py-5 lg:px-16 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm">
         <div class="flex items-center gap-4">
           <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-teal-400 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-teal-500/20">
             <i class="fa-solid fa-briefcase-medical text-2xl animate-pulse"></i>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <span class="text-2xl font-extrabold tracking-tight text-teal-400 uppercase">MEDISIS</span>
-              <span class="text-[9px] font-black bg-teal-950/80 text-teal-350 border border-teal-800/80 px-2.5 py-0.5 rounded-full select-none tracking-wider uppercase">安全＆労務DX統合プラットフォーム</span>
+              <span class="text-2xl font-extrabold tracking-tight text-teal-600 uppercase">MEDISIS</span>
+              <span class="text-[9px] font-black bg-teal-50 text-teal-700 border border-teal-200 px-2.5 py-0.5 rounded-full select-none tracking-wider uppercase">安全＆労務DX統合プラットフォーム</span>
             </div>
-            <p class="text-[10px] text-slate-400 font-bold mt-1 tracking-wider uppercase">PORTAL & INTEGRATED CLINICAL TERMINAL</p>
+            <p class="text-[10px] text-slate-500 font-bold mt-1 tracking-wider uppercase">PORTAL & INTEGRATED CLINICAL TERMINAL</p>
           </div>
         </div>
 
         <div class="flex items-center gap-3">
-          <div class="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/60 border border-slate-800/60 text-xs text-slate-400 font-bold">
+          <div class="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs text-slate-600 font-bold">
             <span class="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse"></span>
             <span>デモファイル相互マッピング: 正常稼働中</span>
           </div>
@@ -94,27 +92,27 @@
       <main class="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 py-10 lg:py-16 w-full flex-1">
         
         <div class="text-center max-w-3xl mx-auto mb-12 lg:mb-16">
-          <span class="text-[10px] uppercase font-black text-teal-400 bg-teal-950/40 px-4 py-1.5 rounded-full border border-teal-900/60 tracking-widest inline-block mb-3.5">SYSTEM HUB</span>
-          <h1 class="text-3xl lg:text-4xl font-extrabold text-slate-100 tracking-tight leading-none font-sans">
+          <span class="text-[10px] uppercase font-black text-teal-700 bg-teal-50 px-4 py-1.5 rounded-full border border-teal-200 tracking-widest inline-block mb-3.5">SYSTEM HUB</span>
+          <h1 class="text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight leading-none font-sans">
             医療労務安全管理 11大モジュール
           </h1>
-          <p class="text-xs lg:text-sm text-slate-400 font-bold mt-4 leading-relaxed font-sans">
+          <p class="text-xs lg:text-sm text-slate-600 font-medium mt-4 leading-relaxed font-sans">
             AIアセスメント、OCR禁忌薬チェック、物品管理、タイムレコーダー、自動シフト編成、リアルタイム現場タスクリストまで、英数字フラットパス（demo_x.html）にパーフェクトに統合された本番運用対応の司令ポータルです。
           </p>
         </div>
 
         <!-- Filter Buttons / Categories -->
         <div class="flex flex-wrap justify-center gap-2 mb-10">
-          <button onclick="filterPortal('all')" id="btn-all" class="px-4 py-2 text-xs font-black rounded-xl bg-[#141d2e] text-teal-305 border border-teal-500/20 shadow-inner">
+          <button onclick="filterPortal('all')" id="btn-all" class="px-4 py-2 text-xs font-black rounded-xl bg-[#e6f4f1] text-teal-800 border border-teal-200 shadow-sm transition">
             すべて表示 (11)
           </button>
-          <button onclick="filterPortal('clinical')" id="btn-clinical" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900/40 text-slate-400 hover:text-slate-200 border border-slate-800/40 transition">
+          <button onclick="filterPortal('clinical')" id="btn-clinical" class="px-4 py-2 text-xs font-bold rounded-xl bg-white text-slate-600 hover:text-slate-800 border border-slate-200 hover:bg-slate-50 transition">
             診断・AIプラットフォーム
           </button>
-          <button onclick="filterPortal('labor')" id="btn-labor" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900/40 text-slate-400 hover:text-slate-200 border border-slate-800/40 transition">
+          <button onclick="filterPortal('labor')" id="btn-labor" class="px-4 py-2 text-xs font-bold rounded-xl bg-white text-slate-600 hover:text-slate-800 border border-slate-200 hover:bg-slate-50 transition">
             労務・シフト管理
           </button>
-          <button onclick="filterPortal('tasks')" id="btn-tasks" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900/40 text-slate-400 hover:text-slate-200 border border-slate-800/40 transition">
+          <button onclick="filterPortal('tasks')" id="btn-tasks" class="px-4 py-2 text-xs font-bold rounded-xl bg-white text-slate-600 hover:text-slate-800 border border-slate-200 hover:bg-slate-50 transition">
             業務配属・タスクリスト
           </button>
         </div>
@@ -125,19 +123,19 @@
         </div>
 
         <!-- Directory Map Specification Box -->
-        <div class="mt-16 bg-slate-950/40 border border-slate-800/80 rounded-[32px] p-6 lg:p-10 shadow-2xl relative overflow-hidden">
+        <div class="mt-16 bg-white/80 border border-slate-200 rounded-[32px] p-6 lg:p-10 shadow-lg relative overflow-hidden">
           <div class="absolute -right-16 -bottom-16 w-48 h-48 bg-teal-500/5 rounded-full blur-[90px] pointer-events-none"></div>
-          <h3 class="text-lg font-black text-slate-200 flex items-center gap-2.5 mb-6 border-b border-slate-800/60 pb-4">
-            <i class="fa-solid fa-circle-info text-teal-400"></i>
+          <h3 class="text-lg font-black text-slate-850 flex items-center gap-2.5 mb-6 border-b border-slate-100 pb-4">
+            <i class="fa-solid fa-circle-info text-teal-500"></i>
             確定英数字ファイルマッピング＆本番構成情報
           </h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-xs leading-relaxed text-slate-400">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-xs leading-relaxed text-slate-600">
             <div>
-              <h4 class="font-bold text-slate-100 text-sm mb-3 text-teal-400 flex items-center gap-1.5">
+              <h4 class="font-bold text-teal-700 text-sm mb-3 flex items-center gap-1.5">
                 <i class="fa-solid fa-folder-tree"></i> 1. ディレクトリ配置マップ (検証済)
               </h4>
               <p class="mb-4">すべてのデモ画面は、不要な子フォルダを排しルート直下に100%英数字で整列されています。</p>
-              <pre class="bg-[#0b0f19]/80 border border-slate-800 rounded-xl p-4 font-mono text-[11px] text-slate-300 leading-normal overflow-x-auto">
+              <pre class="bg-slate-50 border border-slate-200 rounded-xl p-4 font-mono text-[11px] text-slate-700 leading-normal overflow-x-auto">
 ├── index.html       &lt;-- メインのポータル親ページ
 ├── demo_1.html      &lt;-- シフト管理ポータル (Admin Center)
 ├── demo_2.html      &lt;-- シフト希望申請ポータル
@@ -152,15 +150,15 @@
 └── demo_11.html     &lt;-- 定型業務分配・現場タスクリスト</pre>
             </div>
             <div>
-              <h4 class="font-bold text-slate-100 text-sm mb-3 pb-0.5 text-teal-400 flex items-center gap-1.5">
+              <h4 class="font-bold text-teal-700 text-sm mb-3 pb-0.5 flex items-center gap-1.5">
                 <i class="fa-solid fa-shield-halved"></i> 2. プレビュー環境 ＆ 本番環境の自動パス切替
               </h4>
               <p class="mb-3 leading-normal">
-                本ポータルは、動作環境のドメインURLをリアルタイム検知して、プレビュー用の配下パスと本番リポジトリのフラットパスを自動で切り替えます。
+                本ポータルは、動作環境 of ドメインURLをリアルタイム検知して、プレビュー用の配下パスと本番リポジトリのフラットパスを自動で切り替えます。
               </p>
-              <ul class="space-y-2.5 font-medium text-slate-350">
-                <li class="flex items-start gap-2"><i class="fa-solid fa-check text-teal-400 mt-1"></i><span><strong>開発プレビュー環境（AI Studio）では、</strong> <code>public/demos/demo_X.html</code> に保存されている個々のデモアセットを正確にロードします。</span></li>
-                <li class="flex items-start gap-2"><i class="fa-solid fa-check text-teal-400 mt-1"></i><span><strong>GitHub Pages / Renderの本番環境では、</strong> ルート直下に配置された <code>demo_X.html</code> を解決。ファイルのズレや相互干渉による無限iframeループを完全に排除しました。</span></li>
+              <ul class="space-y-2.5 font-medium text-slate-600">
+                <li class="flex items-start gap-2"><i class="fa-solid fa-check text-teal-500 mt-1"></i><span><strong>開発プレビュー環境（AI Studio）では、</strong> <code class="bg-[#f0fdf4] text-emerald-800 px-1 py-0.5 rounded text-[11px]">public/demos/demo_X.html</code> に保存されている個々のデモアセットを正確にロードします。</span></li>
+                <li class="flex items-start gap-2"><i class="fa-solid fa-check text-teal-500 mt-1"></i><span><strong>GitHub Pages / Renderの本番環境では、</strong> ルート直下に配置された <code class="bg-[#f0fdf4] text-emerald-800 px-1 py-0.5 rounded text-[11px]">demo_X.html</code> を解決。ファイルのズレや相互干渉による無限iframeループを完全に排除しました。</span></li>
               </ul>
             </div>
           </div>
@@ -169,46 +167,46 @@
       </main>
 
       <!-- Footer -->
-      <footer class="relative z-10 text-center py-8 border-t border-slate-900 bg-slate-950/40 text-[10px] text-slate-500 font-bold tracking-widest uppercase shrink-0">
+      <footer class="relative z-10 text-center py-8 border-t border-slate-200 bg-white/60 text-[10px] text-slate-500 font-bold tracking-widest uppercase shrink-0">
         <span>© 2026 MEDISIS Co., Ltd. ALL RIGHTS RESERVED. 医療労務安全管理 ＆ 現場DXポータル</span>
       </footer>
 
     </div>
 
     <!-- 3. PREMIUM IFRAME MODAL POPUP SYSTEM -->
-    <div id="demo-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden justify-center items-center p-4 animate-fade-in">
-      <div class="bg-[#0e1626] rounded-[32px] border border-slate-800/90 w-full max-w-6xl h-[88vh] shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+    <div id="demo-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-md hidden justify-center items-center p-4 animate-fade-in">
+      <div class="bg-white rounded-[32px] border border-slate-200/80 w-full max-w-6xl h-[88vh] shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         
         <!-- Modal Tool Header Bar -->
-        <div class="bg-slate-950 px-6 py-4 border-b border-slate-800/85 flex items-center justify-between shrink-0">
+        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200/80 flex items-center justify-between shrink-0">
           <div class="flex items-center gap-3">
-            <div id="modal-badge" class="px-2.5 py-1 text-[9px] font-black rounded-lg text-teal-400 bg-teal-950/80 border border-teal-800/50 uppercase select-none">MODULE</div>
+            <div id="modal-badge" class="px-2.5 py-1 text-[9px] font-black rounded-lg text-teal-800 bg-teal-50 border border-teal-200/60 uppercase select-none">MODULE</div>
             <div>
-              <h3 id="modal-title" class="text-sm md:text-base font-black text-slate-100">デモモジュールプレビュー</h3>
-              <p id="modal-filename" class="text-[10px] text-teal-400 font-bold mt-0.5">読込中...</p>
+              <h3 id="modal-title" class="text-sm md:text-base font-black text-slate-800">デモモジュールプレビュー</h3>
+              <p id="modal-filename" class="text-[10px] text-teal-600 font-bold mt-0.5">読込中...</p>
             </div>
           </div>
 
           <!-- Tool Options -->
           <div class="flex items-center gap-2">
-            <button onclick="copyFileName()" class="px-3 md:px-4 py-2 hover:bg-slate-900 border border-slate-800/60 rounded-xl text-xs text-slate-350 font-bold transition flex items-center gap-1.5 cursor-pointer">
-              <i class="fa-regular fa-copy text-teal-400"></i>
+            <button onclick="copyFileName()" class="px-3 md:px-4 py-2 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-600 font-bold transition flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-regular fa-copy text-teal-500"></i>
               <span class="hidden sm:inline">ファイル名コピー</span>
             </button>
-            <a id="modal-open-tab" href="#" target="_blank" class="px-3 md:px-4 py-2 bg-teal-600 hover:bg-teal-500 rounded-xl text-xs text-white font-extrabold transition flex items-center gap-1.5 cursor-pointer shadow-md">
+            <a id="modal-open-tab" href="#" target="_blank" class="px-3 md:px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-xs text-white font-extrabold transition flex items-center gap-1.5 cursor-pointer shadow-md">
               <i class="fa-solid fa-arrow-up-right-from-square"></i>
               <span class="hidden sm:inline">別タブ起動</span>
             </a>
-            <button onclick="closeModal()" class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition active:scale-95 cursor-pointer">
+            <button onclick="closeModal()" class="w-9 h-9 flex items-center justify-center rounded-xl bg-slate-150 border border-slate-200 text-slate-500 hover:text-slate-800 transition active:scale-95 cursor-pointer">
               <i class="fa-solid fa-xmark text-sm"></i>
             </button>
           </div>
         </div>
 
         <!-- iframe container -->
-        <div class="flex-1 relative bg-[#070b12]">
-          <div id="iframe-loader" class="absolute inset-0 z-10 bg-slate-950 flex flex-col justify-center items-center gap-4">
-            <i class="fa-solid fa-circle-notch fa-spin text-4xl text-teal-400"></i>
+        <div class="flex-1 relative bg-slate-100">
+          <div id="iframe-loader" class="absolute inset-0 z-10 bg-slate-50/90 flex flex-col justify-center items-center gap-4">
+            <i class="fa-solid fa-circle-notch fa-spin text-4xl text-teal-500"></i>
             <p class="text-xs text-slate-400 font-bold tracking-wider animate-pulse">デモ環境を初期化中...</p>
           </div>
           <iframe id="demo-iframe" src="" class="w-full h-full border-none" onload="hideLoader()"></iframe>
@@ -343,7 +341,7 @@
 
         list.forEach(item => {
           const card = document.createElement("div");
-          card.className = "premium-hover relative bg-[#121927] hover:border-teal-500/50 border border-slate-800/80 p-6 rounded-[24px] flex flex-col justify-between transition-all duration-300 shadow-lg group";
+          card.className = "premium-hover relative bg-white hover:border-teal-400/80 border border-slate-200/60 p-6 rounded-[24px] flex flex-col justify-between transition-all duration-300 shadow-sm group";
           
           card.innerHTML = `
             <div>
@@ -351,20 +349,20 @@
                 <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr ${item.color} flex items-center justify-center text-white text-lg shadow-md">
                   <i class="${item.icon}"></i>
                 </div>
-                <span class="text-[9px] font-black tracking-wider text-teal-400 bg-teal-950/60 px-2 py-0.5 rounded-md border border-teal-800/40 uppercase">
+                <span class="text-[9px] font-black tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1 rounded-md border border-teal-200/50 uppercase">
                   ${item.badge}
                 </span>
               </div>
-              <h3 class="text-sm font-black text-slate-100 group-hover:text-teal-350 transition-colors">${item.title}</h3>
-              <p class="text-[11px] font-bold text-slate-400 leading-normal mt-2.5">${item.desc}</p>
+              <h3 class="text-sm font-black text-slate-800 group-hover:text-teal-600 transition-colors">${item.title}</h3>
+              <p class="text-[11px] font-medium text-slate-500 leading-normal mt-2.5">${item.desc}</p>
             </div>
             
-            <div class="mt-6 pt-4 border-t border-slate-800/40 flex flex-col gap-2.5">
-              <div class="text-[9px] font-bold text-slate-500">
+            <div class="mt-6 pt-4 border-t border-slate-100 flex flex-col gap-2.5">
+              <div class="text-[9px] font-bold text-slate-400">
                 <span class="text-teal-600 font-black uppercase">本番ロードパス:</span><br/>
-                <code class="text-slate-350 font-mono">${item.file}</code>
+                <code class="text-slate-600 bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded font-mono">${item.file}</code>
               </div>
-              <button onclick="launchDemo(${item.id})" class="w-full py-2.5 bg-slate-900 border border-slate-800/60 hover:border-teal-500 hover:bg-slate-950 text-teal-400 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm">
+              <button onclick="launchDemo(${item.id})" class="w-full py-2.5 bg-[#f0f9f6] hover:bg-[#e6f4f0] border border-emerald-100/80 hover:border-emerald-200 text-teal-700 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm">
                 <i class="fa-solid fa-play text-[10px]"></i>
                 <span>画面プレビューを実行</span>
               </button>
@@ -383,11 +381,11 @@
         const bTasks = document.getElementById("btn-tasks");
 
         [bAll, bClinical, bLabor, bTasks].forEach(btn => {
-          btn.className = "px-4 py-2 text-xs font-bold rounded-xl bg-slate-900/40 text-slate-400 hover:text-slate-200 border border-slate-800/40 cursor-pointer transition";
+          btn.className = "px-4 py-2 text-xs font-bold rounded-xl bg-white text-slate-600 hover:text-slate-800 border border-slate-200 hover:bg-slate-50 cursor-pointer transition";
         });
 
         const activeBtn = document.getElementById(`btn-${category}`);
-        activeBtn.className = "px-4 py-2 text-xs font-black rounded-xl bg-[#141d2e] text-teal-300 border border-teal-500/20 shadow-inner cursor-pointer transition";
+        activeBtn.className = "px-4 py-2 text-xs font-black rounded-xl bg-[#e6f4f1] text-teal-850 border border-teal-200 shadow-sm cursor-pointer transition";
 
         renderCards(category);
       }
@@ -471,7 +469,7 @@
 
         iframe.src = finalUrl;
         openBtn.href = finalUrl;
-        filename.innerHTML = `デモロードパス: <span class="text-teal-350 font-mono">${finalUrl}</span>`;
+        filename.innerHTML = `デモロードパス: <span class="text-teal-600 font-mono">${finalUrl}</span>`;
 
         modal.classList.remove("hidden");
         modal.classList.add("flex");
